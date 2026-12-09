@@ -1,0 +1,2529 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glowwire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Sarabun:wght@400;600&display=swap">
+<style>
+/* ===== GUI theme (own palette: warm stone) ===== */
+:root{
+  --u:3px;
+  --panel:#c4bfb5; --hi:#fdfbf6; --lo:#5b564e; --edge:#16140f;
+  --slot:#8c877d; --slot-lo:#37332d; --slot-hi:#f2efe8;
+  --ink:#38342e; --tip:#16120c; --tip-edge:#c2732d;
+  --btn:#7b7770; --btn-hi:#aaa59c; --btn-lo:#3e3b36;
+  --font:"Pixelify Sans","Sarabun",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:var(--font);user-select:none;-webkit-user-select:none}
+canvas#c{display:block;position:fixed;inset:0;width:100vw;height:100vh}
+canvas#ov{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+.px{image-rendering:pixelated}
+.sh{color:#fff;text-shadow:var(--u) var(--u) 0 #3a3a3a}
+
+/* crosshair */
+#cross{position:fixed;left:50%;top:50%;width:calc(9*var(--u));height:calc(9*var(--u));transform:translate(-50%,-50%);pointer-events:none;mix-blend-mode:difference}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff}
+#cross:before{left:calc(4*var(--u));top:0;width:var(--u);height:100%}
+#cross:after{top:calc(4*var(--u));left:0;height:var(--u);width:100%}
+
+/* hotbar */
+#hotbar{position:fixed;left:50%;bottom:calc(2*var(--u));transform:translateX(-50%);display:flex;padding:var(--u);background:#0008;border:var(--u) solid #1a1a1acc;gap:0}
+#hotbar .hs{width:calc(20*var(--u));height:calc(20*var(--u));display:grid;place-items:center;position:relative;border:var(--u) solid #8a8a8a66}
+#hotbar .hs img{width:calc(16*var(--u));height:calc(16*var(--u));image-rendering:pixelated}
+#hotbar .hs.sel{outline:calc(2*var(--u)) solid #fff;outline-offset:calc(-1*var(--u));z-index:1;border-color:#000}
+#itemname{position:fixed;left:50%;bottom:calc(30*var(--u));transform:translateX(-50%);font-size:calc(8*var(--u));white-space:nowrap;pointer-events:none;transition:opacity .4s}
+#msgs{position:fixed;left:calc(2*var(--u));bottom:calc(44*var(--u));font-size:calc(7*var(--u));line-height:1.35;pointer-events:none;max-width:60vw}
+#msgs div{background:#0006;padding:0 calc(2*var(--u));transition:opacity .6s}
+#f3l,#f3r{position:fixed;top:calc(2*var(--u));font-size:calc(6*var(--u));line-height:1.3;pointer-events:none;white-space:pre}
+#f3l{left:calc(2*var(--u))} #f3r{right:calc(2*var(--u));text-align:right}
+#f3l span,#f3r span{background:#50505090;padding:0 var(--u);display:inline-block}
+#tickinfo{position:fixed;right:calc(2*var(--u));bottom:calc(2*var(--u));font-size:calc(6*var(--u));pointer-events:none}
+
+/* panels and slots */
+.overlay{position:fixed;inset:0;display:grid;place-items:center;background:#000000a0}
+.win{background:var(--panel);border:var(--u) solid var(--edge);border-radius:calc(2*var(--u));
+  box-shadow:inset var(--u) var(--u) 0 var(--hi),inset calc(-1*var(--u)) calc(-1*var(--u)) 0 var(--lo);
+  padding:calc(6*var(--u));color:var(--ink);font-size:calc(7*var(--u))}
+.slot{width:calc(18*var(--u));height:calc(18*var(--u));background:var(--slot);display:grid;place-items:center;position:relative;
+  box-shadow:inset var(--u) var(--u) 0 var(--slot-lo),inset calc(-1*var(--u)) calc(-1*var(--u)) 0 var(--slot-hi);cursor:pointer}
+.slot img{width:calc(16*var(--u));height:calc(16*var(--u));image-rendering:pixelated;pointer-events:none}
+.slot:hover:after{content:"";position:absolute;inset:var(--u);background:#ffffff80}
+.slot.trash{background:#8c877d url("") center/70% no-repeat}
+.grid9{display:grid;grid-template-columns:repeat(9,calc(18*var(--u)))}
+
+/* creative inventory */
+#inv .wrap{position:relative}
+#tabs{display:flex;gap:var(--u);margin-left:calc(2*var(--u))}
+.tab{width:calc(28*var(--u));height:calc(28*var(--u));background:#a9a399;border:var(--u) solid var(--edge);border-bottom:none;border-radius:calc(2*var(--u)) calc(2*var(--u)) 0 0;
+  box-shadow:inset var(--u) var(--u) 0 #e4e0d8;display:grid;place-items:center;position:relative;top:calc(2*var(--u));cursor:pointer;padding:0}
+.tab img{width:calc(16*var(--u));height:calc(16*var(--u));image-rendering:pixelated}
+.tab.on{background:var(--panel);top:var(--u);z-index:2;height:calc(30*var(--u));box-shadow:inset var(--u) var(--u) 0 var(--hi)}
+.tab:focus-visible,.mcb:focus-visible,.slot:focus-visible{outline:var(--u) solid #fff;outline-offset:var(--u)}
+#inv .win{position:relative;z-index:1}
+#invtitle{display:flex;justify-content:space-between;align-items:center;margin-bottom:calc(3*var(--u));min-height:calc(10*var(--u))}
+#search{width:calc(90*var(--u));height:calc(10*var(--u));background:#000;color:#fff;border:var(--u) solid #a0a0a0;padding:0 calc(2*var(--u));font-size:calc(6.5*var(--u));outline:none}
+#search:focus{border-color:#fff}
+#gridrow{display:flex;gap:calc(2*var(--u))}
+#cgrid{height:calc(18*5*var(--u));overflow:hidden}
+#scroll{width:calc(14*var(--u));height:calc(18*5*var(--u));background:var(--slot);box-shadow:inset var(--u) var(--u) 0 var(--slot-lo),inset calc(-1*var(--u)) calc(-1*var(--u)) 0 var(--slot-hi);position:relative;cursor:pointer}
+#thumb{position:absolute;left:var(--u);width:calc(12*var(--u));height:calc(15*var(--u));background:#c9c5bd;box-shadow:inset var(--u) var(--u) 0 #fff,inset calc(-1*var(--u)) calc(-1*var(--u)) 0 #77736b}
+#thumb.off{background:#9d988e}
+#invbottom{display:flex;gap:calc(2*var(--u));margin-top:calc(4*var(--u));align-items:flex-end}
+#pinvtop{display:flex;gap:calc(4*var(--u));margin-bottom:calc(3*var(--u))}
+.lbl{font-size:calc(6.5*var(--u));margin:0 0 var(--u)}
+#emptynote{padding:calc(4*var(--u));font-size:calc(6.5*var(--u))}
+
+#tooltip{position:fixed;pointer-events:none;z-index:50;background:var(--tip);border:var(--u) solid var(--tip-edge);outline:var(--u) solid var(--tip);padding:var(--u) calc(2*var(--u));font-size:calc(7*var(--u));color:#fff;line-height:1.25;white-space:nowrap}
+#tooltip small{display:block;color:#9a9a9a;font-size:calc(5.5*var(--u))}
+#cursor{position:fixed;width:calc(16*var(--u));height:calc(16*var(--u));pointer-events:none;z-index:60;image-rendering:pixelated;transform:translate(-50%,-50%)}
+
+/* stone buttons + menu */
+.mcb{min-width:calc(150*var(--u));height:calc(20*var(--u));border:var(--u) solid #000;color:#fff;font-size:calc(7.5*var(--u));
+  text-shadow:var(--u) var(--u) 0 #333;background:var(--btn) var(--stone) center/calc(32*var(--u)) repeat;image-rendering:pixelated;
+  box-shadow:inset var(--u) var(--u) 0 var(--btn-hi),inset calc(-1*var(--u)) calc(-2*var(--u)) 0 var(--btn-lo);padding:0 calc(4*var(--u))}
+.mcb:hover{border-color:#fff;color:#fffbd0}
+.mcb:active{box-shadow:inset var(--u) var(--u) 0 var(--btn-lo)}
+.mcb.half{min-width:calc(73*var(--u))}
+#menu .col{display:flex;flex-direction:column;align-items:center;gap:calc(3*var(--u))}
+#menu h1{font-size:calc(14*var(--u));margin:0 0 calc(2*var(--u));color:#fff;text-shadow:calc(1.5*var(--u)) calc(1.5*var(--u)) 0 #2b2b2b;font-weight:600;letter-spacing:var(--u)}
+#menu .sub{color:#ddd;font-size:calc(6.5*var(--u));margin:0 0 calc(8*var(--u));text-shadow:var(--u) var(--u) 0 #222;text-align:center;max-width:90vw}
+#menu .row2{display:flex;gap:calc(4*var(--u))}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:calc(6*var(--u));width:calc(220*var(--u));color:#fff;font-size:calc(7*var(--u));text-shadow:var(--u) var(--u) 0 #222}
+.setrow input[type=range]{width:calc(110*var(--u));accent-color:#c2732d}
+.setrow select{font:inherit;font-size:calc(6.5*var(--u))}
+#help dl{display:grid;grid-template-columns:auto 1fr;gap:var(--u) calc(5*var(--u));margin:0;font-size:calc(6.2*var(--u));color:#fff;text-shadow:var(--u) var(--u) 0 #222;max-width:min(92vw,calc(260*var(--u)))}
+#help dt{color:#ffd88a}
+#help dd{margin:0}
+#chatbar{position:fixed;left:calc(2*var(--u));right:calc(2*var(--u));bottom:calc(2*var(--u));height:calc(12*var(--u));background:#000a;color:#fff;border:none;padding:0 calc(2*var(--u));font-size:calc(7*var(--u));outline:none;z-index:40}
+#signdlg .win{width:calc(150*var(--u))}
+#signdlg input{display:block;width:100%;margin:var(--u) 0;font-size:calc(7*var(--u));text-align:center;background:#d8c49b;border:var(--u) solid #6b5232}
+#err{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);max-width:min(90vw,640px);background:#3b1410;border:2px solid #c44;color:#fff;padding:14px 16px;font-family:Sarabun,sans-serif;font-size:16px;z-index:100}
+#loading{position:fixed;inset:0;background:#3a2c22;color:#fff;display:grid;place-items:center;font-size:20px;z-index:90}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<canvas id="c" aria-label="ฉากเกม"></canvas>
+<canvas id="ov"></canvas>
+<div id="hud">
+  <div id="cross"></div>
+  <div id="f3l" class="hidden"></div><div id="f3r" class="hidden"></div>
+  <div id="msgs" class="sh"></div>
+  <div id="itemname" class="sh"></div>
+  <div id="tickinfo" class="sh"></div>
+  <div id="hotbar" aria-label="แถบของ"></div>
+</div>
+<input id="chatbar" class="hidden" autocomplete="off" spellcheck="false" aria-label="พิมพ์คำสั่ง">
+
+<div id="inv" class="overlay hidden" role="dialog" aria-label="กระเป๋า">
+  <div class="wrap">
+    <div id="tabs" role="tablist"></div>
+    <div class="win">
+      <div id="invtitle"><span id="tabname"></span><input id="search" class="hidden" placeholder="ค้นหา" aria-label="ค้นหาไอเทม"></div>
+      <div id="tabbody"></div>
+    </div>
+  </div>
+</div>
+
+<div id="menu" class="overlay" role="dialog" aria-label="เมนู">
+  <div class="col" id="m-main">
+    <h1>GLOWWIRE</h1>
+    <p class="sub">โลกแบนสำหรับต่อวงจรสัญญาณ · คลิก "เข้าเกม" แล้วใช้เมาส์ + คีย์บอร์ด</p>
+    <button class="mcb" data-act="resume" id="btn-resume">เข้าเกม</button>
+    <div class="row2"><button class="mcb half" data-page="m-settings">ตั้งค่า</button><button class="mcb half" data-page="m-help">ปุ่มและวิธีเล่น</button></div>
+    <div class="row2"><button class="mcb half" data-act="save">บันทึก</button><button class="mcb half" data-act="load">โหลดที่บันทึกไว้</button></div>
+    <button class="mcb" data-page="m-worlds">โลกตัวอย่าง</button>
+    <div class="row2"><button class="mcb half" data-act="export">Export JSON</button><button class="mcb half" data-act="import">Import JSON</button></div>
+    <button class="mcb" data-act="wipe">ล้างโลก</button>
+  </div>
+  <div class="col hidden" id="m-settings">
+    <h1 style="font-size:calc(10*var(--u))">ตั้งค่า</h1>
+    <label class="setrow">มุมมอง (FOV) <span id="v-fov"></span><input type="range" id="s-fov" min="50" max="110" step="1"></label>
+    <label class="setrow">ความไวเมาส์ <span id="v-sens"></span><input type="range" id="s-sens" min="20" max="300" step="5"></label>
+    <label class="setrow">ขนาด GUI <span id="v-gui"></span><input type="range" id="s-gui" min="1" max="5" step="1"></label>
+    <label class="setrow">ระยะมองเห็น (chunk) <span id="v-rd"></span><input type="range" id="s-rd" min="3" max="12" step="1"></label>
+    <label class="setrow">เสียง <span id="v-vol"></span><input type="range" id="s-vol" min="0" max="100" step="1"></label>
+    <label class="setrow">ความสว่าง <span id="v-gam"></span><input type="range" id="s-gam" min="0" max="100" step="5"></label>
+    <div class="row2"><button class="mcb half" id="t-cycle"></button><button class="mcb half" id="t-tnt"></button></div>
+    <div class="row2"><button class="mcb half" id="t-bloom"></button><button class="mcb half" id="t-nums"></button></div>
+    <button class="mcb" data-page="m-main">เสร็จ</button>
+  </div>
+  <div class="col hidden" id="m-worlds">
+    <h1 style="font-size:calc(10*var(--u))">โลกตัวอย่าง</h1>
+    <p class="sub">โหลดแล้วของที่สร้างไว้ในโลกปัจจุบันจะถูกแทนที่</p>
+    <div id="worldlist" class="col"></div>
+    <button class="mcb" data-page="m-main">กลับ</button>
+  </div>
+  <div class="col hidden" id="m-help">
+    <div id="help">
+      <dl>
+        <dt>W A S D</dt><dd>เดิน · W สองครั้งหรือ Ctrl = วิ่ง (Ctrl+W ของเบราว์เซอร์จะปิดแท็บ ใช้ W สองครั้งดีกว่า)</dd>
+        <dt>Space</dt><dd>กระโดด · กดสองครั้ง = บิน/เลิกบิน · ตอนบิน Space ขึ้น Shift ลง</dd>
+        <dt>Shift</dt><dd>ย่อ (ไม่ตกขอบบล็อก)</dd>
+        <dt>คลิกซ้าย / ขวา</dt><dd>ทุบ / วางหรือใช้ (โยกคันโยก กดปุ่ม ปรับ repeater ...)</dd>
+        <dt>Shift + คลิกขวา</dt><dd>วางบล็อกลงบนอุปกรณ์โดยไม่กดมัน</dd>
+        <dt>คลิกกลาง</dt><dd>หยิบบล็อกที่มองอยู่</dd>
+        <dt>1-9 / ล้อเมาส์</dt><dd>เลือกช่อง</dd>
+        <dt>E</dt><dd>กระเป๋า</dd>
+        <dt>T หรือ /</dt><dd>พิมพ์คำสั่ง: /time set day|night|เลข · /tick freeze|unfreeze|step [n]|rate x · /fill x y z x y z บล็อก · /clear · /tp x y z · /help</dd>
+        <dt>F1 / F3 / F5</dt><dd>ซ่อน HUD / ข้อมูลดีบัก / มุมกล้อง</dd>
+        <dt>G</dt><dd>แสดงระดับไฟเป็นตัวเลข</dd>
+        <dt>P / N</dt><dd>หยุดเวลาวงจร / เดินทีละ tick</dd>
+        <dt>Ctrl + Z</dt><dd>ย้อนการวาง/ทุบ</dd>
+      </dl>
+    </div>
+    <button class="mcb" data-page="m-main">กลับ</button>
+  </div>
+</div>
+
+<div id="signdlg" class="overlay hidden" role="dialog" aria-label="เขียนป้าย">
+  <div class="win">
+    <div class="lbl">เขียนป้าย (Enter = เสร็จ)</div>
+    <input maxlength="18"><input maxlength="18"><input maxlength="18"><input maxlength="18">
+    <button class="mcb" id="signok" style="min-width:100%;margin-top:6px">เสร็จ</button>
+  </div>
+</div>
+<div id="tooltip" class="hidden"></div>
+<img id="cursor" class="hidden" alt="">
+<input type="file" id="importfile" accept=".json,application/json" class="hidden">
+<div id="loading">กำลังสร้างโลก...</div>
+<div id="err" class="hidden" role="alert"></div>
+<script type="module">
+// ===== 10-core.js =====
+// ======================================================================
+// Core: constants, textures, block registry
+// ======================================================================
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+THREE.ColorManagement.enabled = false; // all colors and textures are used as plain display values
+
+const W = 128, H = 64, SEC = 16, NSX = W / SEC, NSY = H / SEC;
+const GROUND = 4;                 // y 0 bedrock, 1-2 dirt, 3 grass; building starts at y = 4
+const DIRS = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+const DNAME = ['east','west','up','down','south','north'];
+const E=0, Wd=1, UP=2, DOWN=3, S=4, Nn=5;
+const HORIZ = [0,1,4,5];
+const opp = d => d ^ 1;
+const axisOf = d => d >> 1;
+const TPS = 20, TICK = 1000 / TPS;
+
+// ---------- small helpers ----------
+function rng(seed){ let a = seed|0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hstr(s){ let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
+const hex = h => [(h>>16)&255, (h>>8)&255, h&255];
+const clamp = (v,a,b) => v < a ? a : v > b ? b : v;
+const lerp = (a,b,t) => a + (b-a)*t;
+
+// ======================================================================
+// Textures: every tile is 16x16 pixel art painted here
+// ======================================================================
+const ATLAS_PX = 512, ATLAS_N = ATLAS_PX / 16;
+const atlasCanvas = document.createElement('canvas'); atlasCanvas.width = atlasCanvas.height = ATLAS_PX;
+const atlasCtx = atlasCanvas.getContext('2d');
+const TILES = {};      // name -> {i, c, avg}
+let tileCount = 0;
+
+function makePainter(name){
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const g = c.getContext('2d'); const img = g.createImageData(16,16);
+  const R = rng(hstr(name));
+  const p = {
+    R, img, c, g,
+    set(x,y,col,a=255){ if (x<0||y<0||x>15||y>15) return; const i=(y*16+x)*4; img.data[i]=clamp(col[0]|0,0,255); img.data[i+1]=clamp(col[1]|0,0,255); img.data[i+2]=clamp(col[2]|0,0,255); img.data[i+3]=a; },
+    get(x,y){ const i=(y*16+x)*4; return [img.data[i],img.data[i+1],img.data[i+2],img.data[i+3]]; },
+    fill(fn){ for (let y=0;y<16;y++) for (let x=0;x<16;x++){ const r = fn(x,y); if (r) p.set(x,y,r,r[3]===undefined?255:r[3]); } },
+    jit(col, amt){ const f = 1 + (R()-0.5)*amt; return [col[0]*f, col[1]*f, col[2]*f]; },
+    vn(scale, seedOff=0){ const RR = rng(hstr(name)+seedOff); const n = scale+1; const gr=[]; for (let i=0;i<n*n;i++) gr.push(RR());
+      return (x,y)=>{ const fx=x/16*scale, fy=y/16*scale, ix=Math.floor(fx), iy=Math.floor(fy), tx=fx-ix, ty=fy-iy;
+        const a=gr[iy*n+ix], b=gr[iy*n+((ix+1)%n)], cc=gr[((iy+1)%n)*n+ix], d=gr[((iy+1)%n)*n+((ix+1)%n)];
+        const sx=tx*tx*(3-2*tx), sy=ty*ty*(3-2*ty); return (a*(1-sx)+b*sx)*(1-sy)+(cc*(1-sx)+d*sx)*sy; }; },
+  };
+  return p;
+}
+function tile(name, paint){
+  if (TILES[name]) return name;
+  const p = makePainter(name); paint(p); p.g.putImageData(p.img,0,0);
+  const i = tileCount++; atlasCtx.drawImage(p.c, (i%ATLAS_N)*16, Math.floor(i/ATLAS_N)*16);
+  let r=0,g=0,b=0,n=0; for (let k=0;k<1024;k+=4){ if (p.img.data[k+3]>40){ r+=p.img.data[k]; g+=p.img.data[k+1]; b+=p.img.data[k+2]; n++; } }
+  TILES[name] = {i, c:p.c, avg: n ? [r/n/255, g/n/255, b/n/255] : [1,1,1]};
+  return name;
+}
+const edge = (x,y) => x===0||y===0||x===15||y===15;
+
+// ---- generic painters ----
+function tNoise(name, base, amt=0.18, extra){ return tile(name, p => p.fill((x,y)=>{ let c = p.jit(base, amt); if (extra) c = extra(x,y,c,p) || c; return c; })); }
+function tStone(name, base, blot=0.25){ return tile(name, p => { const v = p.vn(4), v2 = p.vn(8, 3);
+  p.fill((x,y)=>{ let f = 0.86 + v(x,y)*0.22 + (p.R()-0.5)*0.1; if (v2(x,y) > 0.7) f -= blot*0.5; return [base[0]*f, base[1]*f, base[2]*f]; }); }); }
+function tCobble(name, base, mossCol){ return tile(name, p => {
+  const pts = []; for (let i=0;i<11;i++) pts.push([p.R()*16, p.R()*16, 0.75+p.R()*0.4, p.R()]);
+  p.fill((x,y)=>{ let best=1e9, second=1e9, bi=0;
+    for (let i=0;i<pts.length;i++) for (const ox of [-16,0,16]) for (const oy of [-16,0,16]){ const d = (x+0.5-pts[i][0]-ox)**2+(y+0.5-pts[i][1]-oy)**2; if (d<best){ second=best; best=d; bi=i; } else if (d<second) second=d; }
+    const border = Math.sqrt(second)-Math.sqrt(best) < 1.1;
+    let c = border ? [base[0]*0.55, base[1]*0.55, base[2]*0.58] : p.jit([base[0]*pts[bi][2], base[1]*pts[bi][2], base[2]*pts[bi][2]], 0.12);
+    if (mossCol && !border && (pts[bi][3] > 0.55 || p.R() < 0.12)) c = p.jit(mossCol, 0.25);
+    return c; }); }); }
+function tBricks(name, brick, mortar, bw=8, bh=4){ return tile(name, p => p.fill((x,y)=>{ const r = Math.floor(y/bh); if (y%bh===bh-1 || (x+(r%2)*(bw/2))%bw===bw-1) return p.jit(mortar,0.08); return p.jit(brick, 0.16); })); }
+function tStoneBricks(name, base, mode){ return tile(name, p => { const mossV = p.vn(4, 9);
+  p.fill((x,y)=>{
+    const r = Math.floor(y/8), off = r%2 ? 4 : 0, xx = (x+off)%16;
+    let c;
+    if (mode==='chisel'){
+      const ring = Math.max(Math.abs(x-7.5), Math.abs(y-7.5));
+      c = (ring>6.5||ring>3&&ring<4.2) ? [base[0]*0.62,base[1]*0.62,base[2]*0.62] : (ring<4.2 && ring>2.6) ? [base[0]*1.12,base[1]*1.12,base[2]*1.12] : p.jit(base,0.1);
+    } else {
+      const mort = y%8===7 || xx===15 || (y%8===0 ? false : false);
+      c = mort ? [base[0]*0.6, base[1]*0.6, base[2]*0.62] : p.jit(base, 0.12);
+      if (!mort && (y%8===0 || xx===0)) c = [c[0]*1.1, c[1]*1.1, c[2]*1.1];
+    }
+    if (mode==='crack' && ((x===4+Math.floor(y/3) && y<11) || (y===10 && x>7 && x<14) || (x===12 && y>10))) c = [base[0]*0.35,base[1]*0.35,base[2]*0.35];
+    if (mode==='moss' && mossV(x,y) > 0.58 && p.R() < 0.85) c = p.jit([84,118,56],0.25);
+    return c; }); }); }
+function tPlanks(name, col){ return tile(name, p => p.fill((x,y)=>{ const b = Math.floor(y/4); if (y%4===3) return [col[0]*0.62, col[1]*0.62, col[2]*0.62];
+  const sh = [1,0.94,1.04,0.97][b]; const g = Math.sin(x*0.9 + b*2.3 + Math.sin(y*1.7)*0.6)*0.05; let c = [col[0]*(sh+g), col[1]*(sh+g), col[2]*(sh+g)];
+  if (y%4===1 && x===((b*5+2)%16)) c = [col[0]*0.66,col[1]*0.66,col[2]*0.66]; return p.jit(c,0.05); })); }
+function tLogSide(name, bark){ return tile(name, p => { const v = p.vn(2, 4); p.fill((x,y)=>{ const s = 0.84 + 0.2*Math.sin(x*1.9 + v(x,y)*3) + (p.R()-0.5)*0.1; return [bark[0]*s, bark[1]*s, bark[2]*s]; }); }); }
+function tLogTop(name, bark, inner){ return tile(name, p => p.fill((x,y)=>{ const d = Math.max(Math.abs(x-7.5), Math.abs(y-7.5)); if (d>6.5) return p.jit(bark,0.12); const ring = Math.floor(d)%2; return p.jit(ring ? inner : [inner[0]*0.86, inner[1]*0.86, inner[2]*0.86], 0.06); })); }
+function tMetal(name, col, gem){ return tile(name, p => p.fill((x,y)=>{ let f = 1;
+  if (x===0||y===0) f = 1.25; else if (x===15||y===15) f = 0.62; else if (x===1||y===1) f = 1.1; else if (x===14||y===14) f = 0.78;
+  if (gem){ if ((x+y)%7===0 && x>2&&x<13&&y>2&&y<13) f *= 1.18; if ((x-y+16)%9===0 && x>2&&x<13) f *= 0.86; }
+  else if (x>2&&x<13&&y>2&&y<13 && (x+y===12 || x+y===13)) f *= 1.15;
+  const c = [col[0]*f, col[1]*f, col[2]*f]; return p.jit(c, 0.04); })); }
+function tWool(name, col){ return tile(name, p => p.fill((x,y)=>{ const k = ((x + (y%2)) % 2) ? 0.94 : 1.04; const w = ((x+y)%4===0) ? 0.95 : 1; return p.jit([col[0]*k*w, col[1]*k*w, col[2]*k*w], 0.06); })); }
+function tConcrete(name, col){ return tile(name, p => p.fill(()=>p.jit(col, 0.05))); }
+function tGlass(name, col){ return tile(name, p => p.fill((x,y)=>{
+  const c = col || [216,236,242];
+  if (edge(x,y)) return [c[0]*0.86, c[1]*0.86, c[2]*0.86, col ? 235 : 250];
+  if ((x-y===4||x-y===5) && x>4 && x<14) return [255,255,255, col ? 170 : 200];
+  if ((x-y===-7) && x>1 && x<5) return [255,255,255, col ? 150 : 180];
+  return col ? [c[0],c[1],c[2],140] : [0,0,0,0]; })); }
+
+// ---- 16 colors (own values) ----
+const COLORS = [
+  ['white','ขาว','White',0xeeeeea], ['light_gray','เทาอ่อน','Light Gray',0x9d9d97], ['gray','เทา','Gray',0x4c5054], ['black','ดำ','Black',0x1c1c21],
+  ['brown','น้ำตาล','Brown',0x7a4f2c], ['red','แดง','Red',0xb3312b], ['orange','ส้ม','Orange',0xf07a14], ['yellow','เหลือง','Yellow',0xf8c628],
+  ['lime','เขียวอ่อน','Lime',0x74c21c], ['green','เขียว','Green',0x52702a], ['cyan','เขียวน้ำทะเล','Cyan',0x16888f], ['light_blue','ฟ้า','Light Blue',0x3cb2dc],
+  ['blue','น้ำเงิน','Blue',0x353ba0], ['purple','ม่วง','Purple',0x7a2aa8], ['magenta','บานเย็น','Magenta',0xbe47b5], ['pink','ชมพู','Pink',0xee8dac],
+];
+const WOODS = [
+  ['oak','โอ๊ก','Oak',0xb08a52,0x6f5534,0xb59660], ['spruce','สน','Spruce',0x7a5a35,0x3b2a1a,0x7c5c38], ['birch','เบิร์ช','Birch',0xd6c486,0xdcdcd2,0xcdb97f],
+  ['jungle','ป่าดิบ','Jungle',0xb07a52,0x5a4a1c,0xa8764f], ['acacia','อะเคเชีย','Acacia',0xb85d33,0x6b6560,0xb1623a], ['dark_oak','โอ๊กเข้ม','Dark Oak',0x4b311b,0x3b2a18,0x50351e],
+  ['cherry','เชอร์รี่','Cherry',0xe2b2a8,0x3f2230,0xd9a49b],
+];
+
+// ======================================================================
+// Block registry
+// ======================================================================
+const B = [];          // id -> def
+const BI = {};         // name -> id
+const ITEMS = [];      // inventory entries
+function reg(name, def){
+  const d = Object.assign({
+    name, shape:'cube', opaque:true, cond:undefined, render:'solid', collide:'full', light:0, push:'normal',
+    snd:'stone', th:name, en:name, tab:null, item:true,
+  }, def);
+  if (d.cond === undefined) d.cond = d.opaque && d.shape==='cube';
+  d.id = B.length; B.push(d); BI[name] = d.id;
+  if (d.tab && d.item) ITEMS.push({key:name, block:d.id, th:d.th, en:d.en, tab:d.tab, sprite:d.sprite, icon3d:!d.sprite});
+  return d.id;
+}
+const isOpaque = new Uint8Array(1024), isCond = new Uint8Array(1024);
+function finalizeRegistry(){ for (const d of B){ isOpaque[d.id] = d.opaque ? 1 : 0; isCond[d.id] = d.cond ? 1 : 0; } }
+
+// ---- tiles used by many blocks ----
+tile('white', p=>p.fill(()=>[255,255,255]));
+tStone('stone', [125,125,127]);
+tile('smooth_stone', p=>p.fill((x,y)=> (y===0||y===15) ? [128,128,128] : (x===0||x===15) ? [150,150,150] : p.jit([166,166,166],0.05)));
+tile('smooth_stone_side', p=>p.fill((x,y)=> (y===0||y===15||y===7) ? [128,128,128] : p.jit([166,166,166],0.05)));
+tCobble('cobblestone', [128,128,128]);
+tCobble('mossy_cobblestone', [124,124,124], [82,116,58]);
+tStoneBricks('stone_bricks', [122,122,124]);
+tStoneBricks('cracked_stone_bricks', [120,120,122], 'crack');
+tStoneBricks('mossy_stone_bricks', [118,120,118], 'moss');
+tStoneBricks('chiseled_stone_bricks', [124,124,126], 'chisel');
+tBricks('bricks', [150,76,58], [190,182,166]);
+tile('quartz', p=>p.fill((x,y)=>{ let c = p.jit([236,230,220],0.03); if (edge(x,y)) c=[214,207,196]; return c; }));
+tile('quartz_side', p=>p.fill((x,y)=>{ let c = p.jit([236,230,220],0.03); if (x===0||x===15) c=[214,207,196]; return c; }));
+tile('sandstone_top', p=>p.fill(()=>p.jit([222,208,160],0.06)));
+tile('sandstone', p=>p.fill((x,y)=>{ if (y<3) return p.jit([228,214,166],0.05); if (y===3||y===12) return [192,176,128]; return p.jit([216,201,152],0.08); }));
+tile('sandstone_bottom', p=>p.fill((x,y)=>p.jit(y%5===4?[200,186,138]:[214,200,150],0.07)));
+tile('deepslate', p=>{ const v=p.vn(4,2); p.fill((x,y)=>{ const f = 0.85+0.25*v(x,y)+((y%4===0)?-0.1:0); return p.jit([78*f,78*f,84*f],0.1); }); });
+tile('obsidian', p=>{ const v=p.vn(4,5); p.fill((x,y)=>{ const n=v(x,y); if (p.R()<0.06||n>0.78) return p.jit([70,44,104],0.2); return p.jit([22,16,32],0.3); }); });
+tile('bedrock', p=>{ const v=p.vn(5,7); p.fill((x,y)=>{ const n=v(x,y)+(p.R()-0.5)*0.3; const g = n>0.55 ? 118 : n>0.35 ? 76 : 40; return [g,g,g+2]; }); });
+tile('dirt', p=>p.fill(()=>{ const r=p.R(); if (r<0.07) return [100,70,48]; if (r<0.12) return [160,122,88]; return p.jit([134,96,67],0.14); }));
+const GRASS = [96,166,58];
+tile('grass_top', p=>{ const v=p.vn(4,11); p.fill((x,y)=>{ const r=p.R(); let f = 0.88+0.2*v(x,y); if (r<0.08) f*=1.16; if (r>0.94) f*=0.84; return [GRASS[0]*f, GRASS[1]*f, GRASS[2]*f]; }); });
+tile('grass_side', p=>p.fill((x,y)=>{ const e = 2 + ((x*7+3)%5===0?2:(x%3===0?1:0)); if (y<e) return p.jit(GRASS,0.14); if (y===e) return p.jit([GRASS[0]*0.8,GRASS[1]*0.8,GRASS[2]*0.8],0.1); const r=p.R(); if (r<0.07) return [100,70,48]; return p.jit([134,96,67],0.14); }));
+tile('sand', p=>p.fill(()=>p.jit([222,210,164],0.08)));
+tile('gravel', p=>{ const pts=[]; for (let i=0;i<14;i++) pts.push([p.R()*16,p.R()*16,[[132,126,124],[104,100,98],[160,154,150],[90,86,84]][Math.floor(p.R()*4)]]);
+  p.fill((x,y)=>{ let b=1e9,s=1e9,c=null; for (const q of pts) for (const ox of [-16,0,16]) for (const oy of [-16,0,16]){ const d=(x+.5-q[0]-ox)**2+(y+.5-q[1]-oy)**2; if (d<b){ s=b; b=d; c=q[2]; } else if (d<s) s=d; }
+    return Math.sqrt(s)-Math.sqrt(b)<0.9 ? [70,66,64] : p.jit(c,0.08); }); });
+tile('clay', p=>p.fill(()=>p.jit([160,166,180],0.05)));
+tMetal('iron_block', [222,222,222]); tMetal('gold_block', [248,210,60]);
+tMetal('diamond_block', [100,222,214], true); tMetal('emerald_block', [44,200,92], true); tMetal('lapis_block', [36,72,150], true);
+tile('glowstone', p=>{ const v=p.vn(5,3); p.fill((x,y)=>{ const n=v(x,y); if (n<0.3) return p.jit([146,104,52],0.15); return p.jit(n>0.65?[255,236,170]:[250,196,104],0.08); }); });
+tile('sea_lantern', p=>p.fill((x,y)=>{ if (edge(x,y)) return [150,180,172]; if (x===7||x===8||y===7||y===8) return [236,252,248]; const q = ((x<8)^(y<8)) ? 1 : 0.92; return p.jit([186*q,222*q,212*q],0.05); }));
+tGlass('glass', null);
+tile('slime', p=>p.fill((x,y)=>{ if (edge(x,y)) return [102,176,76,215]; if (x>3&&x<12&&y>3&&y<12) return (x===4||y===4||x===11||y===11) ? [96,170,72,230] : [130,206,100,215]; return [140,218,110,170]; }));
+tile('honey', p=>p.fill((x,y)=>{ if (edge(x,y)) return [214,140,24,230]; const hx = (x + (Math.floor(y/3)%2)*2) % 4; if (hx===0 || y%3===0) return [236,168,48,215]; return [250,190,70,185]; }));
+tile('honey_top', p=>p.fill((x,y)=>{ if (edge(x,y)) return [214,140,24,230]; return [250,190,70,190]; }));
+
+// ---- signal parts textures (own designs) ----
+tile('sig_block', p=>p.fill((x,y)=>{ if (edge(x,y)) return [92,10,8]; if ((x%5===2&&y%5===2)) return [255,110,80]; const v=(x+y)%6===0; return p.jit(v?[200,30,20]:[160,18,14],0.18); }));
+tile('dust', p=>p.fill(()=>{ const v = 200 + p.R()*55; return [v,v,v]; }));
+tile('lamp_off', p=>p.fill((x,y)=>{ if (x<2||y<2||x>13||y>13) return p.jit([118,86,56],0.15); if (x%4===1||y%4===1) return [84,62,42]; return p.jit([150,112,70],0.14); }));
+tile('lamp_on', p=>p.fill((x,y)=>{ if (x<2||y<2||x>13||y>13) return p.jit([140,100,62],0.12); if (x%4===1||y%4===1) return [255,170,80]; return p.jit([255,232,160],0.06); }));
+for (const lit of [0,1]) for (const pw of [0,1]) tile(`bulb_${lit}${pw}`, p=>p.fill((x,y)=>{
+  if (edge(x,y)) return p.jit([150,82,52],0.1); const d=Math.hypot(x-7.5,y-7.5);
+  if (pw && x>=12 && y<=3 && x<=13 && y>=2) return [255,60,40];
+  if (d<4.5) return lit ? p.jit([255,236,170],0.05) : p.jit([86,64,50],0.1);
+  if (d<5.5) return [120,66,40]; return p.jit([196,112,72],0.12); }));
+tile('note_block', p=>p.fill((x,y)=>{ if (edge(x,y)) return [74,48,30]; const d=Math.hypot(x-7.5,y-7.5); if (d<3.2) return [36,24,16]; if (d<4.4) return [158,116,72]; if (d<5) return [74,48,30]; return p.jit([112,74,46],0.16); }));
+tile('tnt_side', p=>{ const font = {T:['111','010','010','010','010'], N:['101','111','111','101','101']};
+  p.fill((x,y)=>{ if (y>=5 && y<=10){ const word='TNT'; const lx = x-2, ch = Math.floor(lx/4), cx = lx%4; if (lx>=0 && ch<3 && cx<3 && y>=6 && y<=10 && font[word[ch]][y-6][cx]==='1') return [40,36,34]; return p.jit([236,232,224],0.04); }
+    return p.jit((x%4===0)?[170,40,30]:[204,56,40],0.1); }); });
+tile('tnt_top', p=>p.fill((x,y)=>{ if (x>=6&&x<=9&&y>=6&&y<=9) return x===7&&y===7?[80,80,80]:[150,150,150]; return p.jit((x+y)%5===0?[176,40,30]:[204,56,40],0.08); }));
+tile('tnt_bottom', p=>p.fill(()=>p.jit([190,50,36],0.1)));
+tile('observer_front', p=>p.fill((x,y)=>{ if (edge(x,y)) return [70,70,72]; if (y>=5&&y<=8&&((x>=3&&x<=6)||(x>=9&&x<=12))) return y===5||x===3||x===9 ? [30,30,32] : [12,12,14]; if (y===12&&x>3&&x<12) return [60,60,62]; return p.jit([104,104,108],0.1); }));
+tile('observer_side', p=>p.fill((x,y)=>{ if (edge(x,y)) return [70,70,72]; const ax = Math.abs(x-7.5); if (y>=3&&y<=12&&ax<1.5) return [140,140,144]; if (y>=3&&y<=6&&ax<4.6-(y-3)) return [140,140,144]; return p.jit([96,96,100],0.1); }));
+tile('observer_back', p=>p.fill((x,y)=>{ if (edge(x,y)) return [70,70,72]; if (x>=6&&x<=9&&y>=6&&y<=9) return [60,20,18]; return p.jit([96,96,100],0.1); }));
+tile('observer_back_on', p=>p.fill((x,y)=>{ if (edge(x,y)) return [70,70,72]; if (x>=6&&x<=9&&y>=6&&y<=9) return [255,70,40]; return p.jit([96,96,100],0.1); }));
+tile('piston_side', p=>p.fill((x,y)=>{ if (y<4) return p.jit(y===3?[120,90,56]:[176,140,90],0.08); if (edge(x,y)) return [80,80,80]; return p.jit([124,124,124],0.14); }));
+tile('piston_face', p=>p.fill((x,y)=>{ if (edge(x,y)) return [120,90,56]; if (x>=5&&x<=10&&y>=5&&y<=10) return p.jit([150,150,154],0.06); return p.jit([176,140,90],0.08); }));
+tile('piston_face_sticky', p=>p.fill((x,y)=>{ if (edge(x,y)) return [120,90,56]; if (x>=2&&x<=13&&y>=2&&y<=13) return p.jit([120,196,92],0.1); return p.jit([176,140,90],0.08); }));
+tile('piston_bottom', p=>p.fill((x,y)=>{ if (edge(x,y)) return [80,80,80]; if (x>=6&&x<=9&&y>=6&&y<=9) return [60,60,60]; return p.jit([118,118,118],0.14); }));
+tile('piston_inner', p=>p.fill((x,y)=>{ if (edge(x,y)) return [80,80,80]; if (x>=6&&x<=9&&y>=6&&y<=9) return [176,140,90]; return p.jit([92,92,92],0.12); }));
+tile('stick', p=>p.fill((x,y)=>p.jit((x+y)%4===0?[110,80,46]:[138,102,60],0.08)));
+tile('torch_head_off', p=>p.fill((x,y)=>p.jit([90,24,18],0.15)));
+tile('torch_head_on', p=>p.fill((x,y)=>p.jit((x+y)%3===0?[255,190,150]:[255,70,40],0.08)));
+tile('repeater_top', p=>p.fill((x,y)=>{ if (x>=7&&x<=8&&y>=2&&y<=13) return [150,40,34]; if (edge(x,y)) return [128,128,128]; return p.jit([166,166,166],0.05); }));
+tile('comparator_top', p=>p.fill((x,y)=>{ if ((y>=3&&y<=12)&&(Math.abs(x-7.5)<(y-2)*0.42)) return [150,40,34]; if (edge(x,y)) return [128,128,128]; return p.jit([166,166,166],0.05); }));
+tile('daylight_top', p=>p.fill((x,y)=>{ if (edge(x,y)) return [120,92,60]; if (x%5===0||y%5===0) return [96,72,48]; return p.jit([200,220,226],0.06); }));
+tile('daylight_inv', p=>p.fill((x,y)=>{ if (edge(x,y)) return [120,92,60]; if (x%5===0||y%5===0) return [96,72,48]; return p.jit([70,96,150],0.08); }));
+tile('daylight_side', p=>p.fill((x,y)=>p.jit(y<3?[120,92,60]:[150,116,76],0.08)));
+tile('target_side', p=>p.fill((x,y)=>{ const d=Math.max(Math.abs(x-7.5),Math.abs(y-7.5)); const r = Math.floor(d/1.9)%2; return p.jit(r?[232,222,210]:[200,44,40],0.05); }));
+tile('target_top', p=>p.fill((x,y)=>p.jit((x+y)%3===0?[150,170,80]:[180,200,110],0.1)));
+tile('door_oak_top', p=>p.fill((x,y)=>{ if (edge(x,y)||x===8) return [104,78,46]; if (y>=3&&y<=9&&(x>=2&&x<=6||x>=10&&x<=13)) return [70,52,30,0]; return p.jit([176,138,86],0.08); }));
+tile('door_oak_bottom', p=>p.fill((x,y)=>{ if (edge(x,y)||y===7) return [104,78,46]; if (x===12&&y===2) return [60,60,60]; return p.jit([176,138,86],0.08); }));
+tile('door_iron_top', p=>p.fill((x,y)=>{ if (edge(x,y)) return [150,150,150]; if (y>=3&&y<=8&&x>=3&&x<=12) return (x===3||y===3)?[120,120,120]:[0,0,0,0]; return p.jit([206,206,206],0.05); }));
+tile('door_iron_bottom', p=>p.fill((x,y)=>{ if (edge(x,y)) return [150,150,150]; if (y%4===0) return [176,176,176]; return p.jit([206,206,206],0.05); }));
+tile('trap_oak', p=>p.fill((x,y)=>{ if (edge(x,y)) return [104,78,46]; if ((x===5||x===10)&&y>2&&y<13) return [70,52,30,0]; return p.jit([176,138,86],0.08); }));
+tile('trap_iron', p=>p.fill((x,y)=>{ if (edge(x,y)) return [150,150,150]; if (x%5===2&&y%5===2) return [0,0,0,0]; return p.jit([206,206,206],0.05); }));
+tile('frame', p=>p.fill((x,y)=>{ if (x<2||y<2||x>13||y>13) return p.jit([140,104,62],0.1); return p.jit([150,96,58],0.12); }));
+tile('bell', p=>p.fill((x,y)=>p.jit(y%5===0?[214,170,40]:[246,206,70],0.06)));
+tile('hay_dark', p=>p.fill(()=>p.jit([60,48,40],0.1)));
+for (const c of COLORS){ const col = hex(c[3]); tWool('wool_'+c[0], col); tConcrete('concrete_'+c[0], col); tGlass('glass_'+c[0], col); }
+for (const w of WOODS){ tPlanks('planks_'+w[0], hex(w[3])); tLogSide('log_'+w[0], hex(w[4])); tLogTop('logtop_'+w[0], hex(w[4]), hex(w[5])); }
+
+// ---- 2D item sprites for flat items (drawn, not in the atlas) ----
+function sprite(fn){ const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); fn(g); return c; }
+const px = (g,x,y,w,h,col) => { g.fillStyle = col; g.fillRect(x,y,w,h); };
+const SPR = {
+  dust: sprite(g=>{ for (const [x,y] of [[4,9],[5,8],[6,9],[7,10],[8,9],[9,8],[10,9],[6,7],[8,7],[7,6],[11,10],[5,10],[9,10],[7,8]]) px(g,x,y,1,1,'#ff3b2a'); px(g,6,8,3,2,'#c01e14'); px(g,7,7,1,1,'#ff8a70'); }),
+  torch: sprite(g=>{ px(g,7,6,2,9,'#8a6238'); px(g,7,6,1,9,'#a77a48'); px(g,6,3,4,4,'#ff4a2a'); px(g,7,4,2,2,'#ffb08a'); }),
+  torch_off: sprite(g=>{ px(g,7,6,2,9,'#8a6238'); px(g,6,3,4,4,'#5a1a12'); }),
+  lever: sprite(g=>{ px(g,4,11,8,4,'#7a7a7a'); px(g,4,11,8,1,'#a0a0a0'); for (let i=0;i<7;i++) px(g,7+Math.floor(i/2),10-i,2,1,'#8a6238'); }),
+  repeater: sprite(g=>{ px(g,1,9,14,5,'#a6a6a6'); px(g,1,9,14,1,'#cfcfcf'); px(g,4,4,2,6,'#8a6238'); px(g,4,3,2,2,'#ff3b2a'); px(g,10,4,2,6,'#8a6238'); px(g,10,3,2,2,'#ff3b2a'); px(g,6,11,4,1,'#b02a20'); }),
+  comparator: sprite(g=>{ px(g,1,9,14,5,'#a6a6a6'); px(g,1,9,14,1,'#cfcfcf'); px(g,3,5,2,5,'#8a6238'); px(g,3,4,2,2,'#ff3b2a'); px(g,11,5,2,5,'#8a6238'); px(g,11,4,2,2,'#ff3b2a'); px(g,7,7,2,3,'#8a6238'); px(g,7,6,2,1,'#5a1a12'); }),
+  door_oak: sprite(g=>{ px(g,4,1,8,14,'#b08a56'); px(g,4,1,8,1,'#6a4e2e'); px(g,4,8,8,1,'#6a4e2e'); px(g,5,3,2,3,'#4a3420'); px(g,9,3,2,3,'#4a3420'); px(g,10,10,1,1,'#333'); }),
+  door_iron: sprite(g=>{ px(g,4,1,8,14,'#d0d0d0'); px(g,4,1,8,1,'#909090'); px(g,5,3,6,4,'#606060'); px(g,10,10,1,1,'#555'); }),
+  sign: sprite(g=>{ px(g,2,3,12,7,'#b58a52'); px(g,2,3,12,1,'#d3a86c'); px(g,7,10,2,5,'#6a4e2e'); for (let i=0;i<3;i++) px(g,4,5+i*2,8,1,'#5a4026'); }),
+  igniter: sprite(g=>{ px(g,3,8,6,5,'#7a7a7a'); px(g,3,8,6,1,'#b0b0b0'); px(g,9,4,4,3,'#3c3c3c'); px(g,10,2,2,2,'#ffb030'); }),
+  frame: sprite(g=>{ px(g,2,2,12,12,'#8a6238'); px(g,4,4,8,8,'#a0643c'); }),
+};
+
+const DUST_COL = [];
+for (let i=0;i<16;i++){ const t = i/15; DUST_COL.push([0.32 + 0.68*t, 0.02 + 0.13*t*t, 0.015 + 0.06*t*t]); }
+// ===== 15-blocks.js =====
+// ======================================================================
+// Block definitions + models (models are lists of boxes in pixel units)
+// ======================================================================
+const _M = () => new THREE.Matrix4();
+const MT = (x,y,z) => _M().makeTranslation(x,y,z);
+const MRX = a => _M().makeRotationX(a), MRY = a => _M().makeRotationY(a), MRZ = a => _M().makeRotationZ(a);
+const mmul = (...ms) => ms.reduce((a,b)=>a.multiply(b), _M());
+const about = (R) => mmul(MT(.5,.5,.5), R, MT(-.5,-.5,-.5));
+// local model front = north (-z); rotate to horizontal facing f
+const YROT = {[Nn]:0, [S]:Math.PI, [E]:-Math.PI/2, [Wd]:Math.PI/2};
+const rotH = f => about(MRY(YROT[f] ?? 0));
+// local model "front" = up; rotate to any facing f
+const UPROT = {[UP]:_M(), [DOWN]:MRX(Math.PI), [S]:MRX(Math.PI/2), [Nn]:MRX(-Math.PI/2), [E]:MRZ(-Math.PI/2), [Wd]:MRZ(Math.PI/2)};
+const rotUp = f => about(UPROT[f].clone());
+// attachment: model built standing on the floor; a = direction from the part to the block it hangs on
+const ATT = {[DOWN]:_M(), [UP]:MRX(Math.PI), [S]:MRX(-Math.PI/2), [Nn]:MRX(Math.PI/2), [E]:MRZ(Math.PI/2), [Wd]:MRZ(-Math.PI/2)};
+function bx(x0,y0,z0,x1,y1,z1,t,o){ return Object.assign({a:[x0/16,y0/16,z0/16], b:[x1/16,y1/16,z1/16], t}, o); }
+function withM(boxes, M){ for (const b of boxes) b.m = b.m ? M.clone().multiply(b.m) : M; return boxes; }
+const cbox = (x0,y0,z0,x1,y1,z1) => [x0/16,y0/16,z0/16,x1/16,y1/16,z1/16];
+function rotBoxes(boxes, M){ // rotate collision boxes (multiples of 90 degrees)
+  const v = new THREE.Vector3(); return boxes.map(b=>{ const p1 = v.set(b[0],b[1],b[2]).applyMatrix4(M).clone(), p2 = v.set(b[3],b[4],b[5]).applyMatrix4(M).clone();
+    return [Math.min(p1.x,p2.x),Math.min(p1.y,p2.y),Math.min(p1.z,p2.z),Math.max(p1.x,p2.x),Math.max(p1.y,p2.y),Math.max(p1.z,p2.z)].map(n=>Math.round(n*1e4)/1e4); }); }
+
+// ---------------- air & internal ----------------
+reg('air', {shape:'none', opaque:false, collide:'none', item:false, push:'air'});
+reg('moving', {shape:'none', opaque:false, collide:'none', item:false, push:'block'});
+
+// ---------------- building blocks ----------------
+const SND = {stone:'stone', wood:'wood', glass:'glass', grass:'grass', sand:'sand', gravel:'gravel', metal:'metal', wool:'wool', slime:'slime'};
+function cube(name, th, en, tex, o={}){ return reg(name, Object.assign({th, en, tex, tab:'build'}, o)); }
+cube('stone','หิน','Stone','stone');
+cube('smooth_stone','หินเรียบ','Smooth Stone',{top:'smooth_stone',bottom:'smooth_stone',side:'smooth_stone_side'});
+cube('cobblestone','หินก้อน','Cobblestone','cobblestone');
+cube('mossy_cobblestone','หินก้อนมีมอส','Mossy Cobblestone','mossy_cobblestone');
+cube('stone_bricks','อิฐหิน','Stone Bricks','stone_bricks');
+cube('cracked_stone_bricks','อิฐหินแตก','Cracked Stone Bricks','cracked_stone_bricks');
+cube('mossy_stone_bricks','อิฐหินมีมอส','Mossy Stone Bricks','mossy_stone_bricks');
+cube('chiseled_stone_bricks','อิฐหินสลัก','Chiseled Stone Bricks','chiseled_stone_bricks');
+cube('bricks','อิฐ','Bricks','bricks');
+for (const w of WOODS) cube('planks_'+w[0], 'ไม้'+w[1], w[2]+' Planks', 'planks_'+w[0], {snd:'wood'});
+for (const w of WOODS) cube('log_'+w[0], 'ท่อนไม้'+w[1], w[2]+' Log', null, {snd:'wood', logOf:w[0],
+  cubeTex: st => { const s='log_'+w[0], t='logtop_'+w[0]; const ax = st && st.ax || 1; const r = [s,s,s,s,s,s]; if (ax===1){ r[2]=r[3]=t; } else if (ax===0){ r[0]=r[1]=t; } else { r[4]=r[5]=t; } return r; },
+  place: c => ({ax: axisOf(c.face)}) });
+cube('quartz_block','บล็อกควอตซ์','Quartz Block',{top:'quartz',bottom:'quartz',side:'quartz_side'});
+cube('sandstone','หินทราย','Sandstone',{top:'sandstone_top',bottom:'sandstone_bottom',side:'sandstone'});
+cube('deepslate','หินชั้นลึก','Deepslate','deepslate');
+cube('obsidian','ออบซิเดียน','Obsidian','obsidian',{push:'block'});
+cube('bedrock','หินฐาน','Bedrock','bedrock',{push:'block'});
+cube('dirt','ดิน','Dirt','dirt',{snd:'grass'});
+cube('grass_block','หญ้า','Grass Block',{top:'grass_top',bottom:'dirt',side:'grass_side'},{snd:'grass'});
+cube('sand','ทราย','Sand','sand',{snd:'sand', gravity:true});
+cube('gravel','กรวด','Gravel','gravel',{snd:'gravel', gravity:true});
+cube('clay','ดินเหนียว','Clay','clay',{snd:'grass'});
+cube('iron_block','บล็อกเหล็ก','Iron Block','iron_block',{snd:'metal'});
+cube('gold_block','บล็อกทอง','Gold Block','gold_block',{snd:'metal'});
+cube('diamond_block','บล็อกเพชร','Diamond Block','diamond_block',{snd:'metal'});
+cube('emerald_block','บล็อกมรกต','Emerald Block','emerald_block',{snd:'metal'});
+cube('lapis_block','บล็อกลาพิส','Lapis Block','lapis_block',{snd:'metal'});
+cube('glowstone','หินเรืองแสง','Glowstone','glowstone',{light:15, cond:false, snd:'glass', emit:0.9});
+cube('sea_lantern','ตะเกียงทะเล','Sea Lantern','sea_lantern',{light:15, cond:false, snd:'glass', emit:0.9});
+cube('glass','กระจก','Glass','glass',{opaque:false, cond:false, render:'cutout', snd:'glass', cullSame:true, topSolid:true});
+
+// slabs and stairs (double slab turns into the full block)
+const SLABMATS = [['stone','หิน','Stone','stone'],['cobblestone','หินก้อน','Cobblestone','cobblestone'],['stone_bricks','อิฐหิน','Stone Brick','stone_bricks'],
+  ['bricks','อิฐ','Brick','bricks'],['planks_oak','ไม้โอ๊ก','Oak','planks_oak'],['sandstone','หินทราย','Sandstone','sandstone'],['quartz_block','ควอตซ์','Quartz','quartz']];
+for (const [base, th, en, tex] of SLABMATS){
+  const snd = base.startsWith('planks') ? 'wood' : 'stone';
+  reg('slab_'+base, {th:'แผ่นครึ่ง'+th, en:en+' Slab', tab:'build', shape:'model', opaque:false, cond:false, snd, slabOf:base, state:()=>({top:false}),
+    model: st => [bx(0,st.top?8:0,0,16,st.top?16:8,16,tex,{cull:true})],
+    collide: st => [cbox(0,st.top?8:0,0,16,st.top?16:8,16)],
+    topSolid: st => !!st.top,
+    place: c => ({top: c.face===DOWN || (c.face!==UP && c.hy>0.5)}) });
+  reg('stairs_'+base, {th:'บันได'+th, en:en+' Stairs', tab:'build', shape:'model', opaque:false, cond:false, snd, state:()=>({f:Nn, top:false}),
+    model: st => { const t = st.top; const bs = [bx(0,t?8:0,0,16,t?16:8,16,tex,{cull:true}), bx(0,t?0:8,0,16,t?8:16,8,tex,{cull:true})]; return withM(bs, rotH(st.f)); },
+    collide: st => rotBoxes([cbox(0,st.top?8:0,0,16,st.top?16:8,16), cbox(0,st.top?0:8,0,16,st.top?8:16,8)], rotH(st.f)),
+    topSolid: st => !!st.top,
+    place: c => ({f:c.hf, top: c.face===DOWN || (c.face!==UP && c.hy>0.5)}) });
+}
+
+// colored blocks
+for (const c of COLORS){
+  reg('wool_'+c[0], {th:'ขนแกะ'+c[1], en:c[2]+' Wool', tex:'wool_'+c[0], tab:'color', snd:'wool'});
+}
+for (const c of COLORS) reg('concrete_'+c[0], {th:'คอนกรีต'+c[1], en:c[2]+' Concrete', tex:'concrete_'+c[0], tab:'color'});
+for (const c of COLORS) reg('glass_'+c[0], {th:'กระจกสี'+c[1], en:c[2]+' Stained Glass', tex:'glass_'+c[0], tab:'color', opaque:false, cond:false, render:'trans', snd:'glass', cullSame:true, topSolid:true});
+
+// ---------------- signal parts ----------------
+const RS = (name, o) => reg(name, Object.assign({tab:'redstone'}, o));
+const attachPlace = (allowCeil) => c => {
+  if (c.face===DOWN && !allowCeil) return null;
+  const a = c.face===UP ? DOWN : c.face===DOWN ? UP : opp(c.face);
+  return {a, f: (a===E||a===Wd) ? E : (a===S||a===Nn) ? Nn : c.hf};
+};
+
+RS('dust', {th:'ฝุ่นสัญญาณ', en:'Signal Dust', shape:'model', opaque:false, cond:false, collide:'none', push:'destroy', snd:'grass', sprite:'dust',
+  needs:'top', model: (st, x,y,z) => dustModel(st,x,y,z), state:()=>({p:0, dot:false})});
+RS('sig_block', {th:'บล็อกสัญญาณ', en:'Signal Block', tex:'sig_block', cond:false, snd:'metal', emit:0.18});
+RS('torch', {th:'คบสัญญาณ', en:'Signal Torch', shape:'model', opaque:false, cond:false, collide:'none', push:'destroy', sprite:'torch', snd:'wood',
+  light: st => st.lit ? 7 : 0, needs:'attach', place: attachPlace(false), state:()=>({lit:true, a:DOWN}),
+  model: st => torchModel(st)});
+RS('lever', {th:'คันโยก', en:'Lever', shape:'model', opaque:false, cond:false, collide:'none', push:'destroy', sprite:'lever', snd:'wood',
+  needs:'attach', place: attachPlace(true), state:()=>({on:false, a:DOWN, f:Nn}),
+  model: st => { const bs = [bx(4,0,5,12,3,11,'cobblestone')];
+    const pivot = mmul(MT(8/16,1/16,8/16), MRX(st.on ? 0.7 : -0.7), MT(-8/16,-1/16,-8/16));
+    bs.push(bx(7,1,7,9,11,9,'stick',{m:pivot}), bx(6.5,9,6.5,9.5,12,9.5, st.on?'torch_head_on':'torch_head_off',{m:pivot, emit:st.on?0.8:0}));
+    return withM(bs, about(mmul(ATT[st.a].clone(), MRY(YROT[st.f]||0)))); }});
+function buttonDef(name, th, en, tex, len, snd){
+  RS(name, {th, en, shape:'model', opaque:false, cond:false, collide:'none', push:'destroy', snd, pressLen:len,
+    needs:'attach', place: attachPlace(true), state:()=>({on:false, a:DOWN, f:Nn}),
+    model: st => withM([bx(5,0,6,11,st.on?1:2,10,tex)], about(mmul(ATT[st.a].clone(), MRY(YROT[st.f]||0))))});
+}
+buttonDef('stone_button','ปุ่มหิน','Stone Button','stone',20,'stone');
+buttonDef('oak_button','ปุ่มไม้','Oak Button','planks_oak',30,'wood');
+function plateDef(name, th, en, tex, kind, snd){
+  RS(name, {th, en, shape:'model', opaque:false, cond:false, collide:'none', push:'destroy', snd, plate:kind, needs:'top', state:()=>({p:0}),
+    model: st => [bx(1,0,1,15,st.p>0?0.5:1,15,tex)]});
+}
+plateDef('stone_plate','แผ่นเหยียบหิน','Stone Pressure Plate','stone','mob','stone');
+plateDef('oak_plate','แผ่นเหยียบไม้','Oak Pressure Plate','planks_oak','all','wood');
+plateDef('light_plate','แผ่นเหยียบเบา (ทอง)','Light Weighted Plate','gold_block','light','metal');
+plateDef('heavy_plate','แผ่นเหยียบหนัก (เหล็ก)','Heavy Weighted Plate','iron_block','heavy','metal');
+const SLABTEX = {up:'repeater_top', down:'smooth_stone', side:'smooth_stone_side'};
+function miniTorch(x,z,lit,h=5){ return [bx(x,2,z,x+2,2+h,z+2,'stick'), bx(x,2+h,z,x+2,4+h,z+2, lit?'torch_head_on':'torch_head_off', {emit: lit?0.85:0})]; }
+RS('repeater', {th:'ตัวทวนสัญญาณ', en:'Repeater', shape:'model', opaque:false, cond:false, collide: ()=>[cbox(0,0,0,16,2,16)], sprite:'repeater', snd:'stone',
+  needs:'top', state:()=>({f:Nn, d:1, on:false, lock:false}), place: c => ({f:c.hf}),
+  model: st => { const bs = [bx(0,0,0,16,2,16,SLABTEX)];
+    bs.push(...miniTorch(7,2,st.on));
+    const rz = 4 + st.d*2;
+    if (st.lock) bs.push(bx(2,2,rz,14,4,rz+2,'bedrock')); else bs.push(...miniTorch(7,rz,st.on));
+    return withM(bs, rotH(st.f)); }});
+RS('comparator', {th:'ตัวเปรียบเทียบ', en:'Comparator', shape:'model', opaque:false, cond:false, collide: ()=>[cbox(0,0,0,16,2,16)], sprite:'comparator', snd:'stone',
+  needs:'top', state:()=>({f:Nn, sub:false, out:0}), place: c => ({f:c.hf}),
+  model: st => { const bs = [bx(0,0,0,16,2,16,{up:'comparator_top',down:'smooth_stone',side:'smooth_stone_side'})];
+    bs.push(...miniTorch(3,11,st.out>0), ...miniTorch(11,11,st.out>0), ...miniTorch(7,2,st.sub,3));
+    return withM(bs, rotH(st.f)); }});
+RS('observer', {th:'ตัวสังเกต', en:'Observer', shape:'model', opaque:true, cond:false, snd:'stone', state:()=>({f:Nn, on:false}),
+  place: c => ({f:c.look6}),
+  model: st => withM([bx(0,0,0,16,16,16,{up:'observer_front', down: st.on?'observer_back_on':'observer_back', side:'observer_side'},{cull:true, emit:0})], rotUp(st.f)),
+  emitFace: st => st.on});
+function pistonDef(name, th, en, sticky){
+  RS(name, {th, en, shape:'model', opaque:false, cond:false, snd:'stone', sticky, piston:true, state:()=>({f:UP, ext:false}),
+    place: c => ({f:opp(c.look6)}),
+    model: st => withM(st.ext ? [bx(0,0,0,16,12,16,{up:'piston_inner',down:'piston_bottom',side:'piston_side'},{cull:true})]
+                              : [bx(0,0,0,16,16,16,{up:sticky?'piston_face_sticky':'piston_face',down:'piston_bottom',side:'piston_side'},{cull:true})], rotUp(st.f)),
+    collide: st => st.ext ? rotBoxes([cbox(0,0,0,16,12,16)], rotUp(st.f)) : 'full'});
+}
+pistonDef('piston','ลูกสูบ','Piston',false);
+pistonDef('sticky_piston','ลูกสูบเหนียว','Sticky Piston',true);
+reg('piston_head', {th:'หัวลูกสูบ', en:'Piston Head', shape:'model', opaque:false, cond:false, item:false, push:'block', snd:'stone', state:()=>({f:UP, sticky:false}),
+  model: st => withM(headBoxes(st.sticky), rotUp(st.f)),
+  collide: st => rotBoxes([cbox(0,12,0,16,16,16), cbox(6,-4,6,10,12,10)], rotUp(st.f))});
+function headBoxes(sticky){ return [bx(0,12,0,16,16,16,{up:sticky?'piston_face_sticky':'piston_face', down:'piston_face', side:'piston_side'}), bx(6,-4,6,10,12,10,'stick')]; }
+RS('slime', {th:'บล็อกเมือก', en:'Slime Block', tex:'slime', opaque:false, cond:true, render:'trans', snd:'slime', stickyBlock:'slime', cullSame:true});
+RS('honey', {th:'บล็อกน้ำผึ้ง', en:'Honey Block', tex:{top:'honey_top',bottom:'honey_top',side:'honey'}, opaque:false, cond:false, render:'trans', snd:'slime', stickyBlock:'honey', cullSame:true});
+RS('lamp', {th:'โคมไฟสัญญาณ', en:'Signal Lamp', snd:'glass', state:()=>({on:false}), light: st => st.on ? 15 : 0,
+  cubeTex: st => Array(6).fill(st && st.on ? 'lamp_on' : 'lamp_off'), emitFace: st => st && st.on ? 0.55 : 0});
+RS('copper_bulb', {th:'หลอดทองแดง', en:'Copper Bulb', snd:'metal', state:()=>({lit:false, pw:false}), light: st => st.lit ? 15 : 0,
+  cubeTex: st => Array(6).fill(`bulb_${st&&st.lit?1:0}${st&&st.pw?1:0}`), emitFace: st => st && st.lit ? 0.55 : 0});
+RS('note_block', {th:'กล่องดนตรี', en:'Note Block', tex:'note_block', snd:'wood', state:()=>({n:0, pw:false})});
+RS('tnt', {th:'ทีเอ็นที', en:'TNT', tex:{top:'tnt_top',bottom:'tnt_bottom',side:'tnt_side'}, snd:'grass', tnt:true});
+reg('igniter_item', {th:'เหล็กจุดไฟ', en:'Igniter', tab:'redstone', shape:'none', sprite:'igniter', isItem:true, opaque:false, collide:'none'});
+RS('daylight', {th:'ตัวจับแสงแดด', en:'Daylight Sensor', shape:'model', opaque:false, cond:false, snd:'wood', state:()=>({inv:false, p:0}),
+  collide: ()=>[cbox(0,0,0,16,6,16)],
+  model: st => [bx(0,0,0,16,6,16,{up: st.inv?'daylight_inv':'daylight_top', down:'planks_oak', side:'daylight_side'}, {cull:true})]});
+RS('target', {th:'เป้า', en:'Target', tex:{top:'target_top',bottom:'target_top',side:'target_side'}, snd:'grass'});
+function doorDef(name, th, en, iron){
+  RS(name, {th, en, shape:'model', opaque:false, cond:false, render:'cutout', push:'destroy', snd: iron?'metal':'wood', sprite: iron?'door_iron':'door_oak', door:true, iron,
+    needs:'below', state:()=>({f:Nn, open:false, top:false, hinge:0, pw:false}),
+    model: st => withM(doorBoxes(st, iron), rotH(st.f)),
+    collide: st => rotBoxes([doorCol(st)], rotH(st.f))});
+}
+function doorCol(st){ if (!st.open) return cbox(0,0,13,16,16,16); return st.hinge ? cbox(13,0,0,16,16,16) : cbox(0,0,0,3,16,16); }
+function doorBoxes(st, iron){ const t = iron ? (st.top?'door_iron_top':'door_iron_bottom') : (st.top?'door_oak_top':'door_oak_bottom'); const c = doorCol(st).map(v=>v*16); return [bx(c[0],c[1],c[2],c[3],c[4],c[5],t)]; }
+doorDef('oak_door','ประตูไม้','Oak Door',false);
+doorDef('iron_door','ประตูเหล็ก','Iron Door',true);
+function trapDef(name, th, en, iron){
+  RS(name, {th, en, shape:'model', opaque:false, cond:false, render:'cutout', snd: iron?'metal':'wood', trap:true, iron,
+    state:()=>({f:Nn, open:false, top:false, pw:false}),
+    place: c => ({f:opp(c.hf), top: c.face===DOWN || (c.face!==UP && c.hy>0.5)}),
+    model: st => { const c = trapCol(st).map(v=>v*16); return withM([bx(c[0],c[1],c[2],c[3],c[4],c[5], iron?'trap_iron':'trap_oak')], rotH(st.f)); },
+    collide: st => rotBoxes([trapCol(st)], rotH(st.f))});
+}
+function trapCol(st){ if (st.open) return cbox(0,0,13,16,16,16); return st.top ? cbox(0,13,0,16,16,16) : cbox(0,0,0,16,3,16); }
+trapDef('oak_trapdoor','ประตูกลไม้','Oak Trapdoor',false);
+trapDef('iron_trapdoor','ประตูกลเหล็ก','Iron Trapdoor',true);
+RS('fence_gate', {th:'ประตูรั้ว', en:'Oak Fence Gate', shape:'model', opaque:false, cond:false, snd:'wood', gate:true, state:()=>({f:Nn, open:false, pw:false}),
+  place: c => ({f:c.hf}),
+  model: st => { const t='planks_oak'; const bs = [bx(0,5,7,2,16,9,t), bx(14,5,7,16,16,9,t)];
+    if (!st.open) bs.push(bx(2,6,7,14,9,9,t), bx(2,12,7,14,15,9,t), bx(6,9,7,10,12,9,t));
+    else bs.push(bx(0,6,9,2,9,15,t), bx(0,12,9,2,15,15,t), bx(14,6,9,16,9,15,t), bx(14,12,9,16,15,15,t));
+    return withM(bs, rotH(st.f)); },
+  collide: st => st.open ? [] : rotBoxes([cbox(0,0,6,16,24,10)], rotH(st.f))});
+RS('bell', {th:'ระฆัง', en:'Bell', shape:'model', opaque:false, cond:false, snd:'metal', needs:'below', state:()=>({f:Nn, pw:false}),
+  place: c => ({f:c.hf}),
+  model: st => withM([bx(0,0,6,2,15,10,'stone'), bx(14,0,6,16,15,10,'stone'), bx(2,13,7,14,15,9,'stick'),
+    bx(4,4,4,12,11,12,'bell'), bx(5,11,5,11,13,11,'bell')], rotH(st.f)),
+  collide: ()=>[cbox(4,4,4,12,13,12)]});
+
+// ---------------- decoration ----------------
+reg('sign', {th:'ป้าย', en:'Sign', tab:'color', shape:'model', opaque:false, cond:false, collide:'none', push:'destroy', snd:'wood', sprite:'sign', sign:true,
+  needs:'signsup', state:()=>({r:0, wall:-1, text:['','','','']}),
+  place: c => c.face===DOWN ? null : c.face===UP ? {r: Math.round(((c.yaw % (Math.PI*2)) + Math.PI*2) / (Math.PI/8)) % 16, wall:-1, text:['','','','']} : {wall: c.face, r:0, text:['','','','']},
+  model: st => st.wall >= 0 ? withM([bx(0,4,14,16,12,16,'planks_oak')], rotH(opp(st.wall)))
+                            : withM([bx(7.25,0,7.25,8.75,9,8.75,'stick'), bx(0,9,7,16,17,9,'planks_oak')], about(MRY(-st.r*Math.PI/8)))});
+reg('item_frame', {th:'กรอบรูป', en:'Item Frame', tab:'color', shape:'model', opaque:false, cond:false, collide:'none', push:'destroy', snd:'wood', sprite:'frame',
+  needs:'attach', place: c => (c.face===UP||c.face===DOWN) ? null : {a:opp(c.face)}, state:()=>({a:Nn}),
+  model: st => withM([bx(2,2,15,14,14,16,{s:'frame', n:'frame', side:'planks_oak'})], rotH(opp(st.a)))});
+
+finalizeRegistry();
+const AIR = BI.air, MOVING = BI.moving;
+
+// ---------------- helpers about blocks ----------------
+function defaultState(id){ const d = B[id]; return d.state ? d.state() : null; }
+function blockLight(id, st){ const l = B[id].light; return typeof l === 'function' ? (st ? l(st) : 0) : l; }
+function cubeTexFor(id, st){
+  const d = B[id];
+  if (d.cubeTex) return d.cubeTex(st);
+  const t = d.tex; if (typeof t === 'string') return [t,t,t,t,t,t];
+  return [t.side,t.side,t.top,t.bottom,t.side,t.side];
+}
+function torchModel(st){
+  const bs = [bx(7,0,7,9,9,9,'stick'), bx(6.5,8,6.5,9.5,11,9.5, st.lit?'torch_head_on':'torch_head_off', {emit: st.lit?0.95:0})];
+  if (st.a===DOWN) return bs;
+  const d = DIRS[st.a];
+  return withM(bs, mmul(MT(.5+d[0]*0.36, 0.2, .5+d[2]*0.36), MRY(YROT[opp(st.a)]||0), MRX(-0.42), MT(-.5,0,-.5)));
+}
+// ===== 20-world.js =====
+// ======================================================================
+// World storage + Lighting (block light and sky light 0-15, flood fill)
+// ======================================================================
+const NCELL = W*W*H;
+const ids = new Uint16Array(NCELL), skyL = new Uint8Array(NCELL), blkL = new Uint8Array(NCELL);
+const states = new Map();
+const IX = (x,y,z) => (y*W + z)*W + x;
+const inB = (x,y,z) => x>=0 && x<W && z>=0 && z<W && y>=0 && y<H;
+const unIX = i => { const x = i % W, z = Math.floor(i / W) % W, y = Math.floor(i / (W*W)); return [x,y,z]; };
+function getId(x,y,z){ if (y<0) return BI.bedrock; return inB(x,y,z) ? ids[IX(x,y,z)] : AIR; }
+function getSt(x,y,z){ return inB(x,y,z) ? (states.get(IX(x,y,z)) || null) : null; }
+function opaqueAt(x,y,z){ if (y<0) return true; return inB(x,y,z) && isOpaque[ids[IX(x,y,z)]]===1; }
+
+// ---------- dirty sections ----------
+const secDirty = new Set();
+const secIndex = (sx,sy,sz) => sx + sz*NSX + sy*NSX*NSX;
+function markSecAround(x,y,z){
+  const x0=Math.max(0,(x-1)>>4), x1=Math.min(NSX-1,(x+1)>>4), y0=Math.max(0,(y-1)>>4), y1=Math.min(NSY-1,(y+1)>>4), z0=Math.max(0,(z-1)>>4), z1=Math.min(NSX-1,(z+1)>>4);
+  for (let sy=y0;sy<=y1;sy++) for (let sz=z0;sz<=z1;sz++) for (let sx=x0;sx<=x1;sx++) secDirty.add(secIndex(sx,sy,sz));
+}
+function markSecBox(x0,y0,z0,x1,y1,z1){
+  for (let sy=Math.max(0,(y0-1)>>4); sy<=Math.min(NSY-1,(y1+1)>>4); sy++) for (let sz=Math.max(0,(z0-1)>>4); sz<=Math.min(NSX-1,(z1+1)>>4); sz++) for (let sx=Math.max(0,(x0-1)>>4); sx<=Math.min(NSX-1,(x1+1)>>4); sx++) secDirty.add(secIndex(sx,sy,sz));
+}
+
+// ---------- raw set (no redstone updates) ----------
+let worldDirty = false;
+function setRaw(x,y,z,id,st){
+  if (!inB(x,y,z)) return;
+  const i = IX(x,y,z); const oid = ids[i], ost = states.get(i);
+  ids[i] = id; if (st) states.set(i, st); else states.delete(i);
+  markSecAround(x,y,z); worldDirty = true;
+  const ol = blockLight(oid, ost), nl = blockLight(id, st);
+  if (isOpaque[oid] !== isOpaque[id]) queueLight(x,y,z,true);
+  else if (ol !== nl) queueLight(x,y,z,false);
+}
+
+// ---------- light ----------
+const lightQ = [];   // {x0..,sky}
+function queueLight(x,y,z,sky){ lightQ.push({x0:x-15,y0:y-15,z0:z-15,x1:x+15,y1:y+15,z1:z+15,sky}); }
+const LQ = new Int32Array(1 << 21);
+function relightBlock(x0,y0,z0,x1,y1,z1){
+  x0=Math.max(0,x0); y0=Math.max(0,y0); z0=Math.max(0,z0); x1=Math.min(W-1,x1); y1=Math.min(H-1,y1); z1=Math.min(W-1,z1);
+  let qh = 0, qt = 0;
+  for (let y=y0;y<=y1;y++) for (let z=z0;z<=z1;z++){ let i = IX(x0,y,z); for (let x=x0;x<=x1;x++,i++){
+    const id = ids[i]; let e = 0; const l = B[id].light; if (l) e = typeof l==='function' ? (states.has(i) ? l(states.get(i)) : 0) : l;
+    blkL[i] = e; if (e > 1) LQ[qt++] = i; } }
+  const seedOut = (x,y,z) => { if (inB(x,y,z)){ const i = IX(x,y,z); if (blkL[i] > 1) LQ[qt++] = i; } };
+  for (let y=y0;y<=y1;y++) for (let z=z0;z<=z1;z++){ seedOut(x0-1,y,z); seedOut(x1+1,y,z); }
+  for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++){ seedOut(x,y,z0-1); seedOut(x,y,z1+1); }
+  for (let z=z0;z<=z1;z++) for (let x=x0;x<=x1;x++){ seedOut(x,y0-1,z); seedOut(x,y1+1,z); }
+  while (qh < qt){
+    const i = LQ[qh++]; const v = blkL[i] - 1; if (v <= 0) continue;
+    const x = i % W, z = Math.floor(i / W) % W, y = Math.floor(i / (W*W));
+    for (let d=0; d<6; d++){
+      const nx=x+DIRS[d][0], ny=y+DIRS[d][1], nz=z+DIRS[d][2];
+      if (nx<x0||nx>x1||ny<y0||ny>y1||nz<z0||nz>z1) continue;
+      const n = IX(nx,ny,nz); if (isOpaque[ids[n]] || blkL[n] >= v) continue;
+      blkL[n] = v; LQ[qt++] = n;
+    }
+  }
+  markSecBox(x0,y0,z0,x1,y1,z1);
+}
+function relightSky(x0,z0,x1,z1){
+  x0=Math.max(0,x0); z0=Math.max(0,z0); x1=Math.min(W-1,x1); z1=Math.min(W-1,z1);
+  let qh=0, qt=0;
+  for (let z=z0;z<=z1;z++) for (let x=x0;x<=x1;x++){ let s = 15; for (let y=H-1;y>=0;y--){ const i = IX(x,y,z); if (isOpaque[ids[i]]) s = 0; skyL[i] = s; } }
+  for (let z=z0;z<=z1;z++) for (let x=x0;x<=x1;x++) for (let y=H-1;y>=0;y--){
+    const i = IX(x,y,z); if (skyL[i] !== 15) continue;
+    let need = false;
+    for (const d of [0,1,3,4,5]){ const nx=x+DIRS[d][0], ny=y+DIRS[d][1], nz=z+DIRS[d][2]; if (!inB(nx,ny,nz)) continue; const n = IX(nx,ny,nz); if (!isOpaque[ids[n]] && skyL[n] < 14){ need = true; break; } }
+    if (need) LQ[qt++] = i;
+  }
+  const seedOut = (x,y,z) => { if (inB(x,y,z)){ const i = IX(x,y,z); if (skyL[i] > 1) LQ[qt++] = i; } };
+  for (let y=0;y<H;y++){ for (let z=z0;z<=z1;z++){ seedOut(x0-1,y,z); seedOut(x1+1,y,z); } for (let x=x0;x<=x1;x++){ seedOut(x,y,z0-1); seedOut(x,y,z1+1); } }
+  while (qh < qt){
+    const i = LQ[qh++]; const v = skyL[i] - 1; if (v <= 0) continue;
+    const x = i % W, z = Math.floor(i / W) % W, y = Math.floor(i / (W*W));
+    for (let d=0; d<6; d++){
+      const nx=x+DIRS[d][0], ny=y+DIRS[d][1], nz=z+DIRS[d][2];
+      if (nx<x0||nx>x1||nz<z0||nz>z1||ny<0||ny>=H) continue;
+      const n = IX(nx,ny,nz); if (isOpaque[ids[n]] || skyL[n] >= v) continue;
+      skyL[n] = v; LQ[qt++] = n;
+    }
+  }
+  markSecBox(x0,0,z0,x1,H-1,z1);
+}
+function processLight(){
+  if (!lightQ.length) return;
+  let list = lightQ.splice(0);
+  if (list.length > 10){ // merge into one box
+    const u = {x0:1e9,y0:1e9,z0:1e9,x1:-1e9,y1:-1e9,z1:-1e9,sky:false};
+    for (const b of list){ u.x0=Math.min(u.x0,b.x0); u.y0=Math.min(u.y0,b.y0); u.z0=Math.min(u.z0,b.z0); u.x1=Math.max(u.x1,b.x1); u.y1=Math.max(u.y1,b.y1); u.z1=Math.max(u.z1,b.z1); u.sky = u.sky || b.sky; }
+    list = [u];
+  }
+  for (const b of list){ if (b.sky) relightSky(b.x0,b.z0,b.x1,b.z1); relightBlock(b.x0,b.y0,b.z0,b.x1,b.y1,b.z1); }
+}
+function relightAll(){ lightQ.length = 0; relightSky(0,0,W-1,W-1); relightBlock(0,0,0,W-1,H-1,W-1); }
+
+// ======================================================================
+// Mesher: sections of 16x16x16, face culling, smooth light + AO
+// ======================================================================
+const FACE = [
+  {n:[1,0,0],  c:[[1,0,1],[1,0,0],[1,1,0],[1,1,1]]},
+  {n:[-1,0,0], c:[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]},
+  {n:[0,1,0],  c:[[0,1,1],[1,1,1],[1,1,0],[0,1,0]]},
+  {n:[0,-1,0], c:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]},
+  {n:[0,0,1],  c:[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]},
+  {n:[0,0,-1], c:[[1,0,0],[0,0,0],[0,1,0],[1,1,0]]},
+];
+const FACE_SHADE = [0.6, 0.6, 1.0, 0.5, 0.8, 0.8];
+const AO_CURVE = [0.5, 0.68, 0.84, 1.0];
+const FKEY = ['e','w','up','down','s','n'];
+function faceUV(d, lx, ly, lz){
+  switch (d){ case 0: return [1-lz, ly]; case 1: return [lz, ly]; case 2: return [lx, 1-lz]; case 3: return [lx, lz]; case 4: return [lx, ly]; default: return [1-lx, ly]; }
+}
+function atlasUV(name, u, v){
+  const t = TILES[name] || TILES.white; const i = t.i, col = i % ATLAS_N, row = Math.floor(i / ATLAS_N);
+  u = clamp(u, 0.002, 0.998); v = clamp(v, 0.002, 0.998);
+  return [(col*16 + u*16)/ATLAS_PX, 1 - (row*16 + (1-v)*16)/ATLAS_PX];
+}
+function boxTex(t, d){
+  if (typeof t === 'string') return t;
+  return t[FKEY[d]] ?? ((d===2||d===3) ? (t.side ?? t.all) : (t.side ?? t.all)) ?? 'white';
+}
+class MeshOut { constructor(){ this.p=[]; this.u=[]; this.l=[]; this.e=[]; this.t=[]; this.i=[]; } }
+const lightAt = (x,y,z) => inB(x,y,z) ? [skyL[IX(x,y,z)], blkL[IX(x,y,z)]] : [y>=H ? 15 : 0, 0];
+
+function emitCube(out, x,y,z, id, st, fixedLight){
+  const tex = cubeTexFor(id, st); const d0 = B[id];
+  const emit = d0.emitFace ? (+d0.emitFace(st) || 0) : (d0.emit || 0);
+  const glass = !d0.opaque;
+  for (let d=0; d<6; d++){
+    const f = FACE[d]; const nx=x+f.n[0], ny=y+f.n[1], nz=z+f.n[2];
+    if (!fixedLight){
+      if (ny < 0) continue;
+      if (inB(nx,ny,nz)){ const nid = ids[IX(nx,ny,nz)]; if (isOpaque[nid]) continue; if (d0.cullSame && nid===id) continue; }
+      else if (ny < GROUND) continue;
+    }
+    const base = out.p.length/3; const ax = d>>1, t1 = (ax+1)%3, t2 = (ax+2)%3; const aos = [];
+    for (let k=0;k<4;k++){
+      const c = f.c[k];
+      out.p.push(x+c[0], y+c[1], z+c[2]);
+      const uv = atlasUV(tex[d], ...faceUV(d, c[0], c[1], c[2])); out.u.push(uv[0], uv[1]);
+      let sky, bl, ao = 3;
+      if (fixedLight){ sky = fixedLight[0]; bl = fixedLight[1]; }
+      else {
+        const o = [nx,ny,nz]; const s1=[0,0,0], s2=[0,0,0]; s1[t1] = c[t1] ? 1 : -1; s2[t2] = c[t2] ? 1 : -1;
+        const pB=[o[0]+s1[0],o[1]+s1[1],o[2]+s1[2]], pC=[o[0]+s2[0],o[1]+s2[1],o[2]+s2[2]], pD=[o[0]+s1[0]+s2[0],o[1]+s1[1]+s2[1],o[2]+s1[2]+s2[2]];
+        const oB = opaqueAt(...pB), oC = opaqueAt(...pC), oD = opaqueAt(...pD);
+        if (!glass) ao = (oB && oC) ? 0 : 3 - (oB + oC + oD);
+        const LA = lightAt(...o); let ss = LA[0], bb = LA[1], n = 1;
+        if (!oB){ const L = lightAt(...pB); ss+=L[0]; bb+=L[1]; n++; }
+        if (!oC){ const L = lightAt(...pC); ss+=L[0]; bb+=L[1]; n++; }
+        if (!oD && !(oB && oC)){ const L = lightAt(...pD); ss+=L[0]; bb+=L[1]; n++; }
+        sky = ss/n/15; bl = bb/n/15;
+      }
+      aos.push(ao);
+      out.l.push(sky, bl, FACE_SHADE[d]*AO_CURVE[ao]); out.e.push(emit); out.t.push(1,1,1);
+    }
+    if (aos[0]+aos[2] < aos[1]+aos[3]) out.i.push(base,base+1,base+3, base+1,base+2,base+3);
+    else out.i.push(base,base+1,base+2, base,base+2,base+3);
+  }
+}
+const _v3 = new THREE.Vector3(), _n3 = new THREE.Vector3(), _nm3 = new THREE.Matrix3();
+function emitModel(out, x,y,z, id, st, fixedLight){
+  const def = B[id]; const boxes = def.model(st, x,y,z); if (!boxes) return;
+  const own = fixedLight ? null : lightAt(x,y,z);
+  for (const b of boxes){
+    const M = b.m; if (M) _nm3.getNormalMatrix(M);
+    const tint = b.tint || [1,1,1], emit = b.emit || 0;
+    for (let d=0; d<6; d++){
+      const f = FACE[d];
+      const vs = []; const uvs = [];
+      for (const c of f.c){
+        const lx = c[0]?b.b[0]:b.a[0], ly = c[1]?b.b[1]:b.a[1], lz = c[2]?b.b[2]:b.a[2];
+        _v3.set(lx,ly,lz); if (M) _v3.applyMatrix4(M); vs.push([_v3.x,_v3.y,_v3.z]);
+        uvs.push(atlasUV(boxTex(b.t, d), ...faceUV(d, lx, ly, lz)));
+      }
+      _n3.set(f.n[0],f.n[1],f.n[2]); if (M) _n3.applyMatrix3(_nm3).normalize();
+      // boundary face against an opaque neighbor: skip; else pick light sample
+      let L = own;
+      const an = Math.abs(_n3.x) > 0.99 ? 0 : Math.abs(_n3.y) > 0.99 ? 1 : Math.abs(_n3.z) > 0.99 ? 2 : -1;
+      if (an >= 0 && !fixedLight){
+        const sgn = (an===0?_n3.x:an===1?_n3.y:_n3.z) > 0 ? 1 : 0;
+        if (vs.every(v => Math.abs(v[an]-sgn) < 1e-4)){
+          const dd = an*2 + (sgn ? 0 : 1); const nx=x+DIRS[dd][0], ny=y+DIRS[dd][1], nz=z+DIRS[dd][2];
+          if (opaqueAt(nx,ny,nz)) continue;
+          L = lightAt(nx,ny,nz);
+        }
+      }
+      const shade = _n3.x*_n3.x*0.6 + _n3.z*_n3.z*0.8 + (_n3.y>0 ? _n3.y*_n3.y : _n3.y*_n3.y*0.5);
+      const sky = fixedLight ? fixedLight[0] : L[0]/15, bl = fixedLight ? fixedLight[1] : L[1]/15;
+      const base = out.p.length/3;
+      for (let k=0;k<4;k++){ out.p.push(x+vs[k][0], y+vs[k][1], z+vs[k][2]); out.u.push(uvs[k][0], uvs[k][1]); out.l.push(sky, bl, shade); out.e.push(emit); out.t.push(tint[0],tint[1],tint[2]); }
+      out.i.push(base,base+1,base+2, base,base+2,base+3);
+    }
+  }
+}
+function emitBlock(outS, outT, x,y,z, id, st, fixedLight){
+  const def = B[id]; if (def.shape === 'none') return;
+  const out = def.render === 'trans' ? outT : outS;
+  if (def.shape === 'cube') emitCube(out, x,y,z, id, st, fixedLight); else emitModel(out, x,y,z, id, st, fixedLight);
+}
+function toGeometry(o, geo){
+  const g = geo || new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(o.p,3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(o.u,2));
+  g.setAttribute('light', new THREE.Float32BufferAttribute(o.l,3));
+  g.setAttribute('emit', new THREE.Float32BufferAttribute(o.e,1));
+  g.setAttribute('tint', new THREE.Float32BufferAttribute(o.t,3));
+  g.setIndex(o.i); g.computeBoundingSphere();
+  return g;
+}
+function buildSection(si){
+  const sx = si % NSX, sz = Math.floor(si / NSX) % NSX, sy = Math.floor(si / (NSX*NSX));
+  const S0 = new MeshOut(), T0 = new MeshOut();
+  for (let y=sy*16; y<sy*16+16; y++) for (let z=sz*16; z<sz*16+16; z++){ let i = IX(sx*16,y,z); for (let x=sx*16; x<sx*16+16; x++, i++){
+    const id = ids[i]; if (id === AIR) continue;
+    emitBlock(S0, T0, x,y,z, id, states.get(i));
+  } }
+  return [S0, T0];
+}
+function singleBlockGeometry(id, st, light=[1,0]){ const S0 = new MeshOut(), T0 = new MeshOut(); emitBlock(S0, T0, 0,0,0, id, st, light);
+  // merge both into one for previews
+  const off = S0.p.length/3; for (const k of ['p','u','l','e','t']) S0[k].push(...T0[k]); S0.i.push(...T0.i.map(v=>v+off)); return toGeometry(S0); }
+// ===== 30-render.js =====
+// ======================================================================
+// Renderer: scene, chunk shader, sky, sun/moon, clouds, bloom, particles
+// ======================================================================
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance'}); }
+catch (e){ const el = $('err'); el.textContent = 'เบราว์เซอร์นี้เปิด WebGL ไม่ได้ เกมต้องใช้การ์ดจอผ่าน WebGL ลองเปิดใน Chrome หรือ Firefox ที่เปิดการเร่งด้วยฮาร์ดแวร์ไว้'; el.classList.remove('hidden'); $('loading').classList.add('hidden'); throw e; }
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x000000, 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.05, 400);
+camera.rotation.order = 'YXZ';
+
+const atlasTex = new THREE.CanvasTexture(atlasCanvas);
+atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.NearestFilter; atlasTex.generateMipmaps = false;
+
+const UNI = {
+  map:{value:atlasTex}, uDay:{value:1}, uSkyTint:{value:new THREE.Vector3(1,1,1)}, uBloom:{value:0},
+  uFog:{value:new THREE.Color(0.6,0.75,1)}, uFogRange:{value:new THREE.Vector2(90,120)}, uGamma:{value:0.5},
+};
+const CHUNK_VS = `
+attribute vec3 light; attribute float emit; attribute vec3 tint;
+varying vec2 vUv; varying vec3 vL; varying float vE; varying vec3 vT; varying float vDist;
+void main(){ vUv = uv; vL = light; vE = emit; vT = tint; vec4 mv = modelViewMatrix * vec4(position,1.0); vDist = length(mv.xyz); gl_Position = projectionMatrix * mv; }`;
+const CHUNK_FS = `
+uniform sampler2D map; uniform float uDay, uBloom, uAlphaTest, uGamma; uniform vec3 uSkyTint, uFog; uniform vec2 uFogRange;
+varying vec2 vUv; varying vec3 vL; varying float vE; varying vec3 vT; varying float vDist;
+float bright(float l){ float c = l / (4.0 - 3.0*l); return mix(c, l, uGamma); }
+void main(){
+  vec4 t = texture2D(map, vUv); if (t.a < uAlphaTest) discard;
+  vec3 base = t.rgb * vT;
+  if (uBloom > 0.5){ gl_FragColor = vec4(base * vE, t.a); return; }
+  float sky = bright(vL.x) * uDay; float bl = bright(vL.y);
+  vec3 lc = max(uSkyTint * sky, vec3(1.0, 0.82, 0.6) * bl);
+  lc = max(lc, vec3(0.045, 0.045, 0.06));
+  vec3 col = base * lc * vL.z;
+  col = mix(col, base, clamp(vE, 0.0, 1.0));
+  float f = smoothstep(uFogRange.x, uFogRange.y, vDist);
+  gl_FragColor = vec4(mix(col, uFog, f), t.a);
+}`;
+function chunkMaterial(alphaTest, transparent){
+  return new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, {uAlphaTest:{value:alphaTest}}), vertexShader: CHUNK_VS, fragmentShader: CHUNK_FS,
+    transparent, depthWrite: !transparent, side: THREE.FrontSide });
+}
+const matSolid = chunkMaterial(0.5, false);
+const matTrans = chunkMaterial(0.02, true);
+const matEntity = chunkMaterial(0.5, false);
+
+// ---------- section meshes ----------
+const secMeshes = new Map(); // si -> {s, t}
+const secGroup = new THREE.Group(); scene.add(secGroup);
+function applySection(si, outs){
+  let m = secMeshes.get(si);
+  if (!m){ m = {s:new THREE.Mesh(new THREE.BufferGeometry(), matSolid), t:new THREE.Mesh(new THREE.BufferGeometry(), matTrans)}; m.t.renderOrder = 2; secGroup.add(m.s, m.t); secMeshes.set(si, m); }
+  m.s.geometry.dispose(); m.t.geometry.dispose();
+  m.s.geometry = toGeometry(outs[0]); m.t.geometry = toGeometry(outs[1]);
+  m.s.visible = outs[0].i.length > 0; m.t.visible = outs[1].i.length > 0;
+}
+function rebuildSections(budgetMs){
+  if (!secDirty.size) return 0;
+  const t0 = performance.now(); const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y;
+  const list = [...secDirty].map(si => { const sx = si % NSX, sz = Math.floor(si/NSX)%NSX, sy = Math.floor(si/(NSX*NSX)); return [si, (sx*16+8-cx)**2 + (sz*16+8-cz)**2 + (sy*16+8-cy)**2]; }).sort((a,b)=>a[1]-b[1]);
+  let n = 0;
+  for (const [si] of list){
+    secDirty.delete(si); applySection(si, buildSection(si)); n++;
+    if (performance.now() - t0 > budgetMs) break;
+  }
+  return n;
+}
+
+// ---------- sky ----------
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: {top:{value:new THREE.Color()}, hor:{value:new THREE.Color()}, glow:{value:new THREE.Color()}, sunDir:{value:new THREE.Vector3()}},
+  vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform vec3 top, hor, glow, sunDir; varying vec3 vD;
+    void main(){ float h = vD.y; vec3 c = mix(hor, top, smoothstep(-0.02, 0.45, h));
+      float s = max(dot(normalize(vec3(vD.x,0.,vD.z)), normalize(vec3(sunDir.x,0.,sunDir.z))), 0.);
+      c += glow * pow(s, 6.0) * smoothstep(0.5, 0.0, abs(h-0.05));
+      if (h < -0.05) c = mix(c, hor*0.55, smoothstep(-0.05, -0.4, h));
+      gl_FragColor = vec4(c,1.); }`
+});
+const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(380, 24, 12), skyMat); skyMesh.renderOrder = -10; scene.add(skyMesh);
+function pixelSprite(size, fn){ const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); fn(g, size); const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; }
+const sunTex = pixelSprite(16, (g)=>{ g.fillStyle='#fff6c8'; g.fillRect(0,0,16,16); g.fillStyle='#ffe680'; g.fillRect(0,0,16,2); g.fillRect(0,14,16,2); g.fillRect(0,0,2,16); g.fillRect(14,0,2,16); g.fillStyle='#ffffff'; g.fillRect(4,4,8,8); });
+const moonTex = pixelSprite(16, (g)=>{ g.fillStyle='#d9dde8'; g.fillRect(0,0,16,16); g.fillStyle='#aeb4c4'; for (const [x,y,w] of [[3,3,3],[9,6,4],[5,10,2],[11,12,2]]) g.fillRect(x,y,w,w); });
+const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(46,46), new THREE.MeshBasicMaterial({map:sunTex, fog:false, depthWrite:false, transparent:true, blending:THREE.AdditiveBlending}));
+const moonMesh = new THREE.Mesh(new THREE.PlaneGeometry(34,34), new THREE.MeshBasicMaterial({map:moonTex, fog:false, depthWrite:false, transparent:true}));
+sunMesh.renderOrder = moonMesh.renderOrder = -9;
+const celestial = new THREE.Group(); celestial.add(sunMesh, moonMesh); scene.add(celestial);
+sunMesh.position.set(0, 0, -300); moonMesh.position.set(0, 0, 300); moonMesh.rotation.y = Math.PI;
+const starGeo = new THREE.BufferGeometry(); { const R = rng(5); const a = []; for (let i=0;i<900;i++){ const u = R()*2-1, t = R()*Math.PI*2, s = Math.sqrt(1-u*u); a.push(s*Math.cos(t)*330, Math.abs(u)*330, s*Math.sin(t)*330); } starGeo.setAttribute('position', new THREE.Float32BufferAttribute(a,3)); }
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({color:0xffffff, size:1.6, sizeAttenuation:false, transparent:true, opacity:0, depthWrite:false, fog:false}));
+stars.renderOrder = -9; celestial.add(stars);
+
+// flat clouds
+const cloudMat = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.82, depthWrite:false, fog:false});
+const clouds = (() => {
+  const R = rng(77); const N = 40, CELL = 12, grid = [];
+  const vn = (()=>{ const g=[]; for (let i=0;i<11*11;i++) g.push(R()); return (x,y)=>{ const fx=x/N*10, fy=y/N*10, ix=Math.floor(fx), iy=Math.floor(fy), tx=fx-ix, ty=fy-iy; const v=(a,b)=>g[(b%11)*11+(a%11)]; return (v(ix,iy)*(1-tx)+v(ix+1,iy)*tx)*(1-ty)+(v(ix,iy+1)*(1-tx)+v(ix+1,iy+1)*tx)*ty; }; })();
+  for (let z=0;z<N;z++) for (let x=0;x<N;x++) grid[z*N+x] = vn(x,z) + R()*0.18 > 0.62;
+  const p = [], idx = []; const T = 4;
+  const quad = (a,b,c,d) => { const o = p.length/3; p.push(...a,...b,...c,...d); idx.push(o,o+1,o+2,o,o+2,o+3); };
+  for (let z=0;z<N;z++) for (let x=0;x<N;x++){ if (!grid[z*N+x]) continue; const x0=x*CELL, x1=x0+CELL, z0=z*CELL, z1=z0+CELL;
+    quad([x0,T,z1],[x1,T,z1],[x1,T,z0],[x0,T,z0]); quad([x0,0,z0],[x1,0,z0],[x1,0,z1],[x0,0,z1]);
+    if (!grid[z*N+((x+1)%N)]) quad([x1,0,z1],[x1,0,z0],[x1,T,z0],[x1,T,z1]);
+    if (!grid[z*N+((x+N-1)%N)]) quad([x0,0,z0],[x0,0,z1],[x0,T,z1],[x0,T,z0]);
+    if (!grid[((z+1)%N)*N+x]) quad([x0,0,z1],[x1,0,z1],[x1,T,z1],[x0,T,z1]);
+    if (!grid[((z+N-1)%N)*N+x]) quad([x1,0,z0],[x0,0,z0],[x0,T,z0],[x1,T,z0]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p,3)); g.setIndex(idx);
+  const grp = new THREE.Group(); for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++){ const m = new THREE.Mesh(g, cloudMat); m.position.set(i*N*CELL, 0, j*N*CELL); grp.add(m); }
+  grp.position.y = H + 44; grp.userData.span = N*CELL; scene.add(grp); return grp;
+})();
+
+// ground beyond the build area
+const outerGround = (() => {
+  const t = new THREE.CanvasTexture(TILES.grass_top.c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter;
+  const mat = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, {gmap:{value:t}}),
+    vertexShader: `varying vec2 vW; varying float vDist; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xz; vec4 mv = viewMatrix*w; vDist = length(mv.xyz); gl_Position = projectionMatrix*mv; }`,
+    fragmentShader: `uniform sampler2D gmap; uniform float uDay, uGamma; uniform vec3 uSkyTint, uFog; uniform vec2 uFogRange; varying vec2 vW; varying float vDist;
+      void main(){ vec3 b = texture2D(gmap, fract(vW)).rgb; vec3 col = b * max(uSkyTint*uDay, vec3(0.045)); float f = smoothstep(uFogRange.x, uFogRange.y, vDist); gl_FragColor = vec4(mix(col, uFog, f), 1.); }` });
+  const g = new THREE.Group(); const S = 900;
+  for (const [x,z,w,d] of [[-S,-S,2*S+W,S],[-S,W,2*S+W,S],[-S,0,S,W],[W,0,S,W]]){
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w,d), mat); m.rotation.x = -Math.PI/2; m.position.set(x+w/2, GROUND, z+d/2); g.add(m); }
+  scene.add(g); return g;
+})();
+
+// selection outline
+const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)), new THREE.LineBasicMaterial({color:0x000000, transparent:true, opacity:0.75}));
+outline.visible = false; scene.add(outline);
+
+// ---------- particles ----------
+const PMAX = 4000;
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(PMAX*3), pCol = new Float32Array(PMAX*3), pSize = new Float32Array(PMAX), pShape = new Float32Array(PMAX), pGlow = new Float32Array(PMAX);
+const pVel = new Float32Array(PMAX*3), pLife = new Float32Array(PMAX), pGrav = new Float32Array(PMAX), pMax = new Float32Array(PMAX);
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos,3)); pGeo.setAttribute('pcol', new THREE.BufferAttribute(pCol,3));
+pGeo.setAttribute('psize', new THREE.BufferAttribute(pSize,1)); pGeo.setAttribute('pshape', new THREE.BufferAttribute(pShape,1)); pGeo.setAttribute('pglow', new THREE.BufferAttribute(pGlow,1));
+const pMat = new THREE.ShaderMaterial({ transparent:true, depthWrite:false, uniforms:{uBloom:UNI.uBloom, uScale:{value:600}, uDay:UNI.uDay},
+  vertexShader: `attribute vec3 pcol; attribute float psize, pshape, pglow; varying vec3 vC; varying float vS, vG;
+    void main(){ vC = pcol; vS = pshape; vG = pglow; vec4 mv = modelViewMatrix*vec4(position,1.); gl_PointSize = psize * 600.0 / -mv.z; gl_Position = projectionMatrix*mv; }`,
+  fragmentShader: `uniform float uBloom, uDay; varying vec3 vC; varying float vS, vG;
+    void main(){ vec2 q = gl_PointCoord; if (vS > 0.5){ vec2 h = q - vec2(0.36,0.72); bool head = dot(h*vec2(1.0,1.4),h*vec2(1.0,1.4)) < 0.05; bool stem = q.x > 0.5 && q.x < 0.62 && q.y < 0.72 && q.y > 0.1; bool flag = q.y < 0.24 && q.x > 0.5 && q.x < 0.85; if (!(head||stem||flag)) discard; }
+      if (uBloom > 0.5){ gl_FragColor = vec4(vC*vG, 1.); return; }
+      vec3 c = vG > 0.0 ? vC : vC * max(uDay, 0.25); gl_FragColor = vec4(c, 1.); }` });
+const particles = new THREE.Points(pGeo, pMat); particles.frustumCulled = false; scene.add(particles);
+let pNext = 0;
+for (let i=0;i<PMAX;i++) pPos[i*3+1] = -999;
+function spawnP(x,y,z, vx,vy,vz, col, size, life, grav=0, glow=0, shape=0){
+  const i = pNext; pNext = (pNext+1) % PMAX;
+  pPos[i*3]=x; pPos[i*3+1]=y; pPos[i*3+2]=z; pVel[i*3]=vx; pVel[i*3+1]=vy; pVel[i*3+2]=vz;
+  pCol[i*3]=col[0]; pCol[i*3+1]=col[1]; pCol[i*3+2]=col[2]; pSize[i]=size; pLife[i]=life; pMax[i]=life; pGrav[i]=grav; pGlow[i]=glow; pShape[i]=shape;
+}
+function updateParticles(dt){
+  for (let i=0;i<PMAX;i++){
+    if (pLife[i] <= 0) continue;
+    pLife[i] -= dt; if (pLife[i] <= 0){ pPos[i*3+1] = -999; continue; }
+    pVel[i*3+1] -= pGrav[i]*dt;
+    let nx = pPos[i*3]+pVel[i*3]*dt, ny = pPos[i*3+1]+pVel[i*3+1]*dt, nz = pPos[i*3+2]+pVel[i*3+2]*dt;
+    if (pGrav[i] > 0 && opaqueAt(Math.floor(nx), Math.floor(ny), Math.floor(nz))){ pVel[i*3]*=0.5; pVel[i*3+2]*=0.5; pVel[i*3+1]=0; ny = pPos[i*3+1]; }
+    pPos[i*3]=nx; pPos[i*3+1]=ny; pPos[i*3+2]=nz;
+  }
+  pGeo.attributes.position.needsUpdate = true; pGeo.attributes.pcol.needsUpdate = true; pGeo.attributes.psize.needsUpdate = true; pGeo.attributes.pshape.needsUpdate = true; pGeo.attributes.pglow.needsUpdate = true;
+}
+function breakParticles(x,y,z,id){
+  const t = B[id]; const tn = t.shape==='cube' ? cubeTexFor(id, getSt(x,y,z) || defaultState(id))[2] : (typeof t.tex === 'string' ? t.tex : 'stone');
+  const avg = (TILES[tn] || TILES.stone).avg;
+  for (let i=0;i<22;i++){ const f = 0.75 + Math.random()*0.4; spawnP(x+0.2+Math.random()*0.6, y+0.2+Math.random()*0.6, z+0.2+Math.random()*0.6, (Math.random()-0.5)*3, Math.random()*3+1, (Math.random()-0.5)*3, [avg[0]*f, avg[1]*f, avg[2]*f], 0.09, 0.5+Math.random()*0.5, 14); }
+}
+
+// ---------- bloom (only emissive things) ----------
+const rtOpts = {type: THREE.HalfFloatType, samples: 4};
+const bloomComposer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, rtOpts));
+bloomComposer.renderToScreen = false;
+bloomComposer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.38, 0.0);
+bloomComposer.addPass(bloomPass);
+const mixPass = new ShaderPass(new THREE.ShaderMaterial({
+  uniforms: {baseTexture:{value:null}, bloomTexture:{value:bloomComposer.renderTarget2.texture}, uStr:{value:1}},
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D baseTexture, bloomTexture; uniform float uStr; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(baseTexture,vUv).rgb + texture2D(bloomTexture,vUv).rgb*uStr, 1.); }`,
+}), 'baseTexture');
+mixPass.needsSwap = true;
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, rtOpts));
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(mixPass);
+const BLACK = new THREE.MeshBasicMaterial({color:0x000000, fog:false});
+const hideInBloom = [skyMesh, celestial, clouds, outerGround, outline];
+function renderFrame(bloomOn){
+  if (bloomOn){
+    const vis = hideInBloom.map(o=>o.visible); hideInBloom.forEach(o=>o.visible=false);
+    const bg = playerModel.visible; playerModel.visible = false;
+    UNI.uBloom.value = 1; bloomComposer.render(); UNI.uBloom.value = 0;
+    hideInBloom.forEach((o,i)=>o.visible=vis[i]); playerModel.visible = bg;
+    mixPass.uniforms.uStr.value = 1;
+  } else mixPass.uniforms.uStr.value = 0;
+  composer.render();
+}
+function onResize(){ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); bloomComposer.setSize(innerWidth, innerHeight); ovCanvas.width = innerWidth; ovCanvas.height = innerHeight; }
+addEventListener('resize', ()=>onResize());
+
+// ---------- player model (third person) ----------
+const playerModel = (() => {
+  const g = new THREE.Group(); const mk = (w,h,d,col,x,y,z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshBasicMaterial({color:col})); m.position.set(x,y,z); g.add(m); return m; };
+  const parts = {
+    head: mk(0.5,0.5,0.5,0xe0b48a,0,1.55,0), hair: mk(0.52,0.16,0.52,0x2b2018,0,1.78,0),
+    body: mk(0.5,0.7,0.26,0xd4782c,0,0.95,0),
+    armL: mk(0.22,0.7,0.24,0xd4782c,-0.36,0.95,0), armR: mk(0.22,0.7,0.24,0xd4782c,0.36,0.95,0),
+    legL: mk(0.24,0.65,0.25,0x3b4560,-0.13,0.32,0), legR: mk(0.24,0.65,0.25,0x3b4560,0.13,0.32,0),
+  };
+  for (const k of ['armL','armR','legL','legR']){ const m = parts[k]; m.geometry.translate(0,-0.3,0); m.position.y += 0.3; }
+  g.userData.parts = parts; g.visible = false; scene.add(g); return g;
+})();
+
+// ---------- icons (3D cubes rendered into images) ----------
+const ICONS = {};
+function renderIcons(){
+  const size = 64; const rt = new THREE.WebGLRenderTarget(size, size); const buf = new Uint8Array(size*size*4);
+  const iscene = new THREE.Scene(); const cam = new THREE.OrthographicCamera(-0.92,0.92,0.92,-0.92,0.1,10);
+  cam.position.set(2.2, 1.8, 2.2); cam.lookAt(0,0,0);
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); const img = g.createImageData(size,size);
+  const prevClear = renderer.getClearAlpha(); renderer.setClearColor(0x000000, 0);
+  const uDay = UNI.uDay.value, fog = UNI.uFogRange.value.clone(); UNI.uDay.value = 1; UNI.uFogRange.value.set(1e5, 2e5);
+  for (const it of ITEMS){
+    if (it.sprite){ const s = document.createElement('canvas'); s.width = s.height = 16; s.getContext('2d').drawImage(SPR[it.sprite],0,0); ICONS[it.key] = s.toDataURL(); continue; }
+    let st = defaultState(it.block); const d = B[it.block];
+    if (st && 'f' in st && d.shape==='model') st.f = d.piston ? UP : S;
+    if (d.name==='observer') st.f = S;
+    const geo = singleBlockGeometry(it.block, st, [1,0]); geo.translate(-0.5,-0.5,-0.5);
+    const mesh = new THREE.Mesh(geo, matEntity); iscene.add(mesh);
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(iscene, cam); renderer.readRenderTargetPixels(rt,0,0,size,size,buf);
+    for (let y=0;y<size;y++) for (let x=0;x<size*4;x++) img.data[(size-1-y)*size*4 + x] = buf[y*size*4 + x];
+    g.putImageData(img,0,0); ICONS[it.key] = c.toDataURL();
+    iscene.remove(mesh); geo.dispose();
+  }
+  renderer.setRenderTarget(null); renderer.setClearColor(0x000000, prevClear); UNI.uDay.value = uDay; UNI.uFogRange.value.copy(fog);
+}
+
+// overlay canvas (power numbers, sign text is in 3D)
+const ovCanvas = $('ov'); ovCanvas.width = innerWidth; ovCanvas.height = innerHeight; const ov = ovCanvas.getContext('2d');
+// ===== 40-redstone.js =====
+// ======================================================================
+// Redstone Engine (modelled on Java Edition behaviour)
+//   game tick = 50 ms, redstone tick = 2 game ticks
+//   phases per game tick: scheduled ticks -> block events (pistons) -> moving blocks finish -> entities
+// ======================================================================
+const DUST = BI.dust, TORCH = BI.torch, REP = BI.repeater, COMP = BI.comparator, OBS = BI.observer, HEAD = BI.piston_head;
+let gameTime = 0;
+const KIND = new Array(B.length).fill('');
+for (const d of B){
+  if (d.name==='dust') KIND[d.id]='dust'; else if (d.name==='torch') KIND[d.id]='torch'; else if (d.name==='lever') KIND[d.id]='lever';
+  else if (d.pressLen) KIND[d.id]='button'; else if (d.plate) KIND[d.id]='plate'; else if (d.name==='sig_block') KIND[d.id]='sig';
+  else if (d.name==='repeater') KIND[d.id]='repeater'; else if (d.name==='comparator') KIND[d.id]='comparator'; else if (d.name==='observer') KIND[d.id]='observer';
+  else if (d.name==='daylight') KIND[d.id]='daylight'; else if (d.piston) KIND[d.id]='piston'; else if (d.name==='lamp') KIND[d.id]='lamp';
+  else if (d.name==='copper_bulb') KIND[d.id]='bulb'; else if (d.name==='note_block') KIND[d.id]='note'; else if (d.tnt) KIND[d.id]='tnt';
+  else if (d.door) KIND[d.id]='door'; else if (d.trap) KIND[d.id]='trap'; else if (d.gate) KIND[d.id]='gate'; else if (d.name==='bell') KIND[d.id]='bell';
+}
+const isDiode = id => id===REP || id===COMP;
+
+// ---------- scheduled ticks (binary heap ordered by time, priority, insertion) ----------
+const heap = []; const schedSet = new Set(); let schedSeq = 0;
+const hless = (a,b) => a.t!==b.t ? a.t<b.t : a.p!==b.p ? a.p<b.p : a.s<b.s;
+function hpush(e){ heap.push(e); let i = heap.length-1; while (i>0){ const p = (i-1)>>1; if (!hless(heap[i],heap[p])) break; [heap[i],heap[p]]=[heap[p],heap[i]]; i=p; } }
+function hpop(){ const top = heap[0]; const last = heap.pop(); if (heap.length){ heap[0]=last; let i=0; for(;;){ const l=2*i+1, r=l+1; let m=i; if (l<heap.length&&hless(heap[l],heap[m])) m=l; if (r<heap.length&&hless(heap[r],heap[m])) m=r; if (m===i) break; [heap[i],heap[m]]=[heap[m],heap[i]]; i=m; } } return top; }
+function scheduleTick(x,y,z,delay,pri=0){ if (!inB(x,y,z)) return; const i = IX(x,y,z); if (schedSet.has(i)) return; schedSet.add(i); hpush({t:gameTime+Math.max(1,delay), p:pri, s:schedSeq++, i, id:ids[i]}); }
+const isScheduled = (x,y,z) => schedSet.has(IX(x,y,z));
+
+// ---------- neighbor updates ----------
+const updQ = []; let updHead = 0; const dustDirty = new Set();
+const UPD_ORDER = [Wd, E, DOWN, UP, Nn, S];   // Java neighbour update order
+let updOverflow = false;
+function enqueue(x,y,z){ if (inB(x,y,z)) updQ.push(IX(x,y,z)); }
+function notifyNeighbors(x,y,z){ for (const d of UPD_ORDER) enqueue(x+DIRS[d][0], y+DIRS[d][1], z+DIRS[d][2]); }
+function updateAround(x,y,z){ notifyNeighbors(x,y,z); for (const d of UPD_ORDER) notifyNeighbors(x+DIRS[d][0], y+DIRS[d][1], z+DIRS[d][2]); }
+function notifyObservers(x,y,z){
+  for (let d=0; d<6; d++){ const nx=x+DIRS[d][0], ny=y+DIRS[d][1], nz=z+DIRS[d][2]; if (getId(nx,ny,nz)!==OBS) continue;
+    const st = getSt(nx,ny,nz); if (st && st.f === opp(d) && !st.on && !isScheduled(nx,ny,nz)) scheduleTick(nx,ny,nz,2); }
+}
+// set a block with full redstone side effects
+function setBlock(x,y,z,id,st,quiet){
+  if (!inB(x,y,z)) return;
+  setRaw(x,y,z,id,st);
+  notifyObservers(x,y,z);
+  if (!quiet) updateAround(x,y,z);
+}
+const setState = (x,y,z,st) => setBlock(x,y,z,ids[IX(x,y,z)],st);
+function drain(){
+  let guard = 0;
+  for (;;){
+    while (updHead < updQ.length){
+      if (++guard > 300000){ updOverflow = true; updQ.length = 0; updHead = 0; break; }
+      neighborChanged(updQ[updHead++]);
+    }
+    updQ.length = 0; updHead = 0;
+    if (!dustDirty.size) break;
+    recomputeDust();
+    if (guard > 300000) break;
+  }
+}
+
+// ---------- support rules ----------
+function solidTop(x,y,z){ const id = getId(x,y,z); if (isOpaque[id]) return true; const t = B[id].topSolid; return typeof t === 'function' ? t(getSt(x,y,z)||{}) : !!t; }
+function supported(x,y,z,id,st){
+  const need = B[id].needs; if (!need) return true;
+  if (need==='top') return solidTop(x,y-1,z);
+  if (need==='attach'){ const a = DIRS[st.a]; return opaqueAt(x+a[0],y+a[1],z+a[2]); }
+  if (need==='below'){ if (B[id].door && st.top) return getId(x,y-1,z)===id; return solidTop(x,y-1,z); }
+  if (need==='signsup'){ if (st.wall>=0){ const a = DIRS[opp(st.wall)]; return getId(x+a[0],y+a[1],z+a[2])!==AIR; } return getId(x,y-1,z)!==AIR; }
+  return true;
+}
+
+// ---------- power functions ----------
+function dustConnectable(id, st, d){
+  if (id===DUST) return true;
+  const k = KIND[id];
+  if (k==='sig'||k==='torch'||k==='lever'||k==='button'||k==='plate'||k==='daylight'||B[id].name==='target') return true;
+  if (k==='repeater'||k==='comparator') return axisOf(st.f)===axisOf(d);
+  if (k==='observer') return st.f === d;
+  return false;
+}
+function dustConn(x,y,z){
+  const c = [0,0,0,0,0,0]; const coverAbove = opaqueAt(x,y+1,z);
+  for (const d of HORIZ){
+    const nx=x+DIRS[d][0], nz=z+DIRS[d][2]; const nid = getId(nx,y,nz);
+    if (dustConnectable(nid, getSt(nx,y,nz), d)) { c[d] = 1; continue; }
+    if (!coverAbove && getId(nx,y+1,nz)===DUST && solidTop(nx,y,nz)) { c[d] = 2; continue; }
+    if (!isOpaque[nid] && getId(nx,y-1,nz)===DUST) c[d] = 1;
+  }
+  return c;
+}
+function dustPoints(x,y,z,d,st){
+  const c = dustConn(x,y,z); const n = HORIZ.filter(k=>c[k]>0);
+  if (n.length===0) return !(st && st.dot);
+  if (n.length===1) return axisOf(n[0])===axisOf(d);
+  return c[d] > 0;
+}
+function weakP(x,y,z,d,noDust){
+  const id = getId(x,y,z); const k = KIND[id]; if (!k) return 0; const st = getSt(x,y,z);
+  switch (k){
+    case 'dust': if (noDust || !st.p) return 0; if (d===DOWN) return st.p; if (d===UP) return 0; return dustPoints(x,y,z,d,st) ? st.p : 0;
+    case 'torch': return st.lit && d!==st.a ? 15 : 0;
+    case 'lever': case 'button': return st.on ? 15 : 0;
+    case 'plate': return st.p;
+    case 'sig': return 15;
+    case 'repeater': return st.on && d===st.f ? 15 : 0;
+    case 'comparator': return d===st.f ? st.out : 0;
+    case 'observer': return st.on && d===opp(st.f) ? 15 : 0;
+    case 'daylight': return st.p;
+  }
+  return 0;
+}
+function strongP(x,y,z,d,noDust){
+  const id = getId(x,y,z); const k = KIND[id]; if (!k) return 0; const st = getSt(x,y,z);
+  switch (k){
+    case 'dust': return noDust ? 0 : weakP(x,y,z,d,false);
+    case 'torch': return st.lit && d===UP ? 15 : 0;
+    case 'lever': case 'button': return st.on && d===st.a ? 15 : 0;
+    case 'plate': return d===DOWN ? st.p : 0;
+    case 'repeater': case 'comparator': case 'observer': return weakP(x,y,z,d,false);
+  }
+  return 0;
+}
+// power held by a conductive block (from strong sources around it)
+function blockPower(x,y,z,noDust){
+  if (!isCond[getId(x,y,z)]) return 0; let m = 0;
+  for (let d=0; d<6; d++){ const v = strongP(x+DIRS[d][0],y+DIRS[d][1],z+DIRS[d][2],opp(d),noDust); if (v>m){ m=v; if (m>=15) break; } }
+  return m;
+}
+// power that neighbour n sends into the cell next to it in direction dToTarget
+function emitted(nx,ny,nz,dToTarget,noDust){ const id = getId(nx,ny,nz); if (isCond[id]) return blockPower(nx,ny,nz,noDust); return weakP(nx,ny,nz,dToTarget,noDust); }
+function received(x,y,z,skip=-1){ let m = 0; for (let d=0; d<6; d++){ if (d===skip) continue; const v = emitted(x+DIRS[d][0],y+DIRS[d][1],z+DIRS[d][2],opp(d),false); if (v>m){ m=v; if (m>=15) break; } } return m; }
+
+// ---------- dust networks ----------
+function dustLinks(x,y,z){
+  const out = []; const c = dustConn(x,y,z);
+  for (const d of HORIZ){
+    const nx=x+DIRS[d][0], nz=z+DIRS[d][2];
+    if (c[d]===2) out.push(IX(nx,y+1,nz));
+    else if (c[d]===1){ if (getId(nx,y,nz)===DUST) out.push(IX(nx,y,nz)); else if (!opaqueAt(nx,y,nz) && inB(nx,y-1,nz) && getId(nx,y-1,nz)===DUST) out.push(-1-IX(nx,y-1,nz)); }
+  }
+  return out;
+}
+function dustInput(x,y,z){
+  let m = 0;
+  for (let d=0; d<6; d++){ const nx=x+DIRS[d][0], ny=y+DIRS[d][1], nz=z+DIRS[d][2]; if (getId(nx,ny,nz)===DUST) continue; const v = emitted(nx,ny,nz,opp(d),true); if (v>m){ m=v; if (m>=15) break; } }
+  return m;
+}
+function recomputeDust(){
+  const seeds = [...dustDirty]; dustDirty.clear();
+  const seen = new Set(); const comps = [];
+  for (const s of seeds){
+    if (ids[s]!==DUST || seen.has(s)) continue;
+    const comp = []; const stack = [s]; seen.add(s);
+    while (stack.length){ const i = stack.pop(); comp.push(i); const [x,y,z] = unIX(i); for (let l of dustLinks(x,y,z)){ if (l<0) l = -1-l; if (!seen.has(l) && ids[l]===DUST){ seen.add(l); stack.push(l); } } }
+    comps.push(comp);
+  }
+  for (const comp of comps){
+    const lvl = new Map(); const bk = Array.from({length:16}, ()=>[]);
+    for (const i of comp){ const [x,y,z] = unIX(i); const v = dustInput(x,y,z); if (v>0){ lvl.set(i,v); bk[v].push(i); } }
+    for (let L=15; L>1; L--) for (const i of bk[L]){ if (lvl.get(i)!==L) continue; const [x,y,z] = unIX(i); const solidUnder = isOpaque[getId(x,y-1,z)]; for (let l of dustLinks(x,y,z)){ if (l<0){ if (!solidUnder) continue; l = -1-l; } if (ids[l]!==DUST) continue; if ((lvl.get(l)||0) < L-1){ lvl.set(l,L-1); bk[L-1].push(l); } } }
+    for (const i of comp){ const st = states.get(i); const v = lvl.get(i)||0; if (st.p !== v){ const [x,y,z] = unIX(i); setBlock(x,y,z,DUST,{p:v, dot:st.dot}); } }
+  }
+}
+
+// ---------- per-component update logic ----------
+const torchHist = new Map();  // idx -> recent turn-off game times
+function torchPowered(x,y,z,st){ const a = DIRS[st.a]; return emitted(x+a[0],y+a[1],z+a[2],opp(st.a),false) > 0; }
+function burnedOut(i, add){ let h = torchHist.get(i) || []; h = h.filter(t => gameTime - t < 60); if (add) h.push(gameTime); torchHist.set(i,h); return h.length >= 8; }
+function repInput(x,y,z,st){ const b = DIRS[opp(st.f)]; const bx=x+b[0], bz=z+b[2]; let v = emitted(bx,y,bz,st.f,false); if (getId(bx,y,bz)===DUST) v = Math.max(v, getSt(bx,y,bz).p); return v; }
+function diodeSidePower(x,y,z,st,onlyDiodes){
+  let m = 0;
+  for (const sd of HORIZ){ if (axisOf(sd)===axisOf(st.f)) continue;
+    const nx=x+DIRS[sd][0], nz=z+DIRS[sd][2]; const nid = getId(nx,y,nz), ns = getSt(nx,y,nz);
+    if (nid===REP && ns.f===opp(sd)) m = Math.max(m, ns.on?15:0);
+    else if (nid===COMP && ns.f===opp(sd)) m = Math.max(m, ns.out);
+    else if (!onlyDiodes){ if (nid===DUST) m = Math.max(m, ns.p); else if (KIND[nid]==='sig') m = 15; }
+  }
+  return m;
+}
+function comparatorRead(x,y,z){ const id = getId(x,y,z); if (KIND[id]==='bulb') return getSt(x,y,z).lit ? 15 : 0; return -1; }
+function compRear(x,y,z,st){
+  let v = repInput(x,y,z,st); const b = DIRS[opp(st.f)];
+  const r = comparatorRead(x+b[0],y,z+b[2]);
+  if (r >= 0) v = r;
+  else if (v < 15 && isOpaque[getId(x+b[0],y,z+b[2])]){ const r2 = comparatorRead(x+2*b[0],y,z+2*b[2]); if (r2 >= 0) v = r2; }
+  return v;
+}
+function compCalc(x,y,z,st){ const r = compRear(x,y,z,st), s = diodeSidePower(x,y,z,st,false); return st.sub ? Math.max(r-s,0) : (s > r ? 0 : r); }
+function frontIsOtherDiode(x,y,z,st){ const f = DIRS[st.f]; const nid = getId(x+f[0],y,z+f[2]); if (!isDiode(nid)) return false; return getSt(x+f[0],y,z+f[2]).f !== st.f; }
+function pistonShould(x,y,z,f){
+  for (let d=0; d<6; d++){ if (d===f) continue; if (emitted(x+DIRS[d][0],y+DIRS[d][1],z+DIRS[d][2],opp(d),false)>0) return true; }
+  // quasi-connectivity: powered as if the piston were one block higher
+  for (let d=0; d<6; d++){ if (d===DOWN) continue; if (emitted(x+DIRS[d][0],y+1+DIRS[d][1],z+DIRS[d][2],opp(d),false)>0) return true; }
+  return false;
+}
+
+function neighborChanged(i){
+  const id = ids[i]; if (id===AIR || id===MOVING) return;
+  const [x,y,z] = unIX(i); const st = states.get(i); const def = B[id];
+  if (def.needs && !supported(x,y,z,id,st)){ breakBlock(x,y,z,true); return; }
+  if (def.gravity && !isOpaque[getId(x,y-1,z)] && y>0 && (getId(x,y-1,z)===AIR || B[getId(x,y-1,z)].push==='destroy')){ startFalling(x,y,z,id); return; }
+  switch (KIND[id]){
+    case 'dust': dustDirty.add(i); break;
+    case 'torch': { if (st.burnt) break; const pw = torchPowered(x,y,z,st); if (st.lit === pw && !isScheduled(x,y,z)) scheduleTick(x,y,z,2); break; }
+    case 'repeater': {
+      const lock = diodeSidePower(x,y,z,st,true) > 0;
+      if (lock !== !!st.lock){ setBlock(x,y,z,REP,{...st, lock}); return; }
+      if (lock) break;
+      const pw = repInput(x,y,z,st) > 0;
+      if (pw !== st.on && !isScheduled(x,y,z)) scheduleTick(x,y,z, st.d*2, frontIsOtherDiode(x,y,z,st) ? -3 : st.on ? -2 : -1);
+      break; }
+    case 'comparator': { if (isScheduled(x,y,z)) break; const o = compCalc(x,y,z,st); if (o !== st.out) scheduleTick(x,y,z,2, frontIsOtherDiode(x,y,z,st) ? -1 : 0); break; }
+    case 'lamp': { const pw = received(x,y,z) > 0; if (pw && !st.on) setBlock(x,y,z,id,{on:true}); else if (!pw && st.on && !isScheduled(x,y,z)) scheduleTick(x,y,z,4); break; }
+    case 'bulb': { const pw = received(x,y,z) > 0; if (pw !== st.pw){ setBlock(x,y,z,id,{pw, lit: pw ? !st.lit : st.lit}); if (pw) sfx('bulb', x,y,z); } break; }
+    case 'note': { const pw = received(x,y,z) > 0; if (pw !== st.pw){ states.set(i, {...st, pw}); if (pw) playNoteBlock(x,y,z,st.n); } break; }
+    case 'tnt': if (received(x,y,z) > 0){ setBlock(x,y,z,AIR,null); primeTNT(x,y,z,80); } break;
+    case 'door': {
+      const by = st.top ? y-1 : y; const lo = getSt(x,by,z), up = getSt(x,by+1,z); if (!lo || !up) break;
+      const pw = received(x,by,z) > 0 || received(x,by+1,z) > 0;
+      if (pw !== lo.pw){ const open = pw; if (open !== lo.open) sfx(def.iron ? 'iron_door' : 'door', x,by,z, open); setBlock(x,by,z,id,{...lo, pw, open}); setBlock(x,by+1,z,id,{...up, pw, open}); }
+      break; }
+    case 'trap': case 'gate': { const pw = received(x,y,z) > 0; if (pw !== st.pw){ if (pw !== st.open) sfx(def.iron ? 'iron_door' : 'door', x,y,z, pw); setBlock(x,y,z,id,{...st, pw, open:pw}); } break; }
+    case 'bell': { const pw = received(x,y,z) > 0; if (pw !== st.pw){ states.set(i,{...st, pw}); if (pw) ringBell(x,y,z); } break; }
+    case 'piston': pistonCheck(x,y,z,st); break;
+  }
+}
+
+function scheduledTick(i){
+  const id = ids[i]; const [x,y,z] = unIX(i); const st = states.get(i);
+  switch (KIND[id]){
+    case 'torch': {
+      const pw = torchPowered(x,y,z,st);
+      if (st.lit){ if (pw){ const out = burnedOut(i, true); setBlock(x,y,z,id,{...st, lit:false, burnt:out}); if (out){ sfx('fizz',x,y,z); for (let k=0;k<6;k++) spawnP(x+0.5,y+0.7,z+0.5,(Math.random()-0.5)*0.4,0.8,(Math.random()-0.5)*0.4,[0.5,0.5,0.5],0.12,1.2,-0.3); scheduleTick(x,y,z,160); } } }
+      else if (!pw && !burnedOut(i,false)) setBlock(x,y,z,id,{...st, lit:true, burnt:false});
+      else if (st.burnt && !burnedOut(i,false)) { setBlock(x,y,z,id,{...st, burnt:false}); }
+      break; }
+    case 'repeater': {
+      if (st.lock) break; const pw = repInput(x,y,z,st) > 0;
+      if (st.on && !pw) setBlock(x,y,z,id,{...st, on:false});
+      else if (!st.on){ setBlock(x,y,z,id,{...st, on:true}); if (!pw) scheduleTick(x,y,z, st.d*2, -3); }
+      break; }
+    case 'comparator': { const o = compCalc(x,y,z,st); if (o !== st.out) setBlock(x,y,z,id,{...st, out:o}); break; }
+    case 'observer': if (st.on) setBlock(x,y,z,id,{...st, on:false}); else { setBlock(x,y,z,id,{...st, on:true}); scheduleTick(x,y,z,2); } break;
+    case 'lamp': if (st.on && received(x,y,z)===0) setBlock(x,y,z,id,{on:false}); break;
+    case 'button': if (st.on){ setBlock(x,y,z,id,{...st, on:false}); sfx('click_off',x,y,z); } break;
+  }
+}
+
+// ---------- pistons ----------
+const blockEvents = [];
+const movingJobs = [];   // {cells:[idx], at}
+function pistonCheck(x,y,z,st){
+  if (st.busy && st.busy > gameTime) return;
+  const should = pistonShould(x,y,z,st.f);
+  if (should !== st.ext && !blockEvents.some(e=>e.i===IX(x,y,z))) blockEvents.push({i:IX(x,y,z), ext:should});
+}
+function movable(x,y,z, canBreak){
+  if (!inB(x,y,z)) return false;
+  const id = getId(x,y,z); if (id===AIR) return true;
+  const d = B[id];
+  if (d.push==='block' || id===MOVING) return false;
+  if (d.piston){ const st = getSt(x,y,z); return !st.ext && !(st.busy > gameTime); }
+  if (d.push==='destroy') return canBreak;
+  return true;
+}
+const isStickyB = id => !!B[id].stickyBlock;
+function stuck(a, b){ const sa = B[a].stickyBlock, sb = B[b].stickyBlock; if ((sa==='honey'&&sb==='slime')||(sa==='slime'&&sb==='honey')) return false; return !!(sa || sb); }
+function resolvePush(px,py,pz,facing,extend){
+  const motion = extend ? facing : opp(facing); const md = DIRS[motion], back = DIRS[opp(motion)];
+  const P0 = IX(px,py,pz);
+  const sx = px + DIRS[facing][0]*(extend?1:2), sy = py + DIRS[facing][1]*(extend?1:2), sz = pz + DIRS[facing][2]*(extend?1:2);
+  const moved = [], broken = [];
+  const key = (x,y,z) => IX(x,y,z);
+  const has = (x,y,z) => moved.includes(key(x,y,z));
+  function tryMove(x,y,z){
+    if (!inB(x,y,z)) return true;
+    let id = getId(x,y,z); if (id===AIR) return true;
+    if (!movable(x,y,z,false)) return true;
+    if (key(x,y,z)===P0 || has(x,y,z)) return true;
+    let i = 1; if (i + moved.length > 12) return false;
+    while (isStickyB(id)){
+      const bx=x+back[0]*i, by=y+back[1]*i, bz=z+back[2]*i; const prev = id; id = getId(bx,by,bz);
+      if (id===AIR || !stuck(prev,id) || !movable(bx,by,bz,false) || key(bx,by,bz)===P0) break;
+      if (++i + moved.length > 12) return false;
+    }
+    for (let k=i-1; k>=0; k--) moved.push(key(x+back[0]*k, y+back[1]*k, z+back[2]*k));
+    let k = 1;
+    for (;;){
+      const fx=x+md[0]*k, fy=y+md[1]*k, fz=z+md[2]*k;
+      if (has(fx,fy,fz)){ for (const m of moved.slice()){ if (isStickyB(ids[m]) && !tryAdj(m)) return false; } return true; }
+      if (!inB(fx,fy,fz)) return false;
+      const fid = getId(fx,fy,fz); if (fid===AIR) return true;
+      if (!movable(fx,fy,fz,true) || key(fx,fy,fz)===P0) return false;
+      if (B[fid].push==='destroy'){ broken.push(key(fx,fy,fz)); return true; }
+      if (moved.length >= 12) return false;
+      moved.push(key(fx,fy,fz)); k++;
+    }
+  }
+  function tryAdj(m){
+    const [x,y,z] = unIX(m); const id = ids[m];
+    for (let d=0; d<6; d++){ if (axisOf(d)===axisOf(motion)) continue; const nx=x+DIRS[d][0], ny=y+DIRS[d][1], nz=z+DIRS[d][2];
+      if (!inB(nx,ny,nz)) continue; const nid = getId(nx,ny,nz); if (nid!==AIR && stuck(nid,id) && !tryMove(nx,ny,nz)) return false; }
+    return true;
+  }
+  if (!inB(sx,sy,sz)) return extend ? null : {moved, broken};
+  const sid = getId(sx,sy,sz);
+  if (!movable(sx,sy,sz,false)){
+    if (extend && B[sid].push==='destroy'){ broken.push(key(sx,sy,sz)); return {moved, broken, motion}; }
+    return extend ? null : {moved:[], broken:[], motion};
+  }
+  if (!tryMove(sx,sy,sz)) return extend ? null : {moved:[], broken:[], motion};
+  for (const m of moved.slice()) if (isStickyB(ids[m]) && !tryAdj(m)) return extend ? null : {moved:[], broken:[], motion};
+  for (const m of moved){ const [x,y,z] = unIX(m); if (!inB(x+md[0],y+md[1],z+md[2])) return extend ? null : {moved:[], broken:[], motion}; }
+  return {moved, broken, motion};
+}
+function applyMove(res, pistonPos, facing, extend, sticky){
+  const md = DIRS[res.motion]; const [px,py,pz] = pistonPos;
+  for (const b of res.broken){ const [x,y,z] = unIX(b); breakBlock(x,y,z,true); }
+  const data = res.moved.map(i=>({i, id:ids[i], st:states.get(i)}));
+  const dest = new Set(data.map(m=>{ const [x,y,z] = unIX(m.i); return IX(x+md[0],y+md[1],z+md[2]); }));
+  const cells = [];
+  for (const m of data){ const [x,y,z] = unIX(m.i); if (!dest.has(m.i)) setRaw(x,y,z,AIR,null); }
+  for (const m of data){ const [x,y,z] = unIX(m.i); const tx=x+md[0], ty=y+md[1], tz=z+md[2];
+    setRaw(tx,ty,tz,MOVING,{blk:{id:m.id, st:m.st}}); cells.push(IX(tx,ty,tz)); addMoveVisual(m.id, m.st, x,y,z, md); }
+  if (extend){ const hx=px+DIRS[facing][0], hy=py+DIRS[facing][1], hz=pz+DIRS[facing][2];
+    setRaw(hx,hy,hz,MOVING,{blk:{id:HEAD, st:{f:facing, sticky}}}); cells.push(IX(hx,hy,hz)); addMoveVisual(HEAD, {f:facing, sticky}, px,py,pz, DIRS[facing]); }
+  movingJobs.push({cells, at: gameTime + 2});
+  for (const m of data){ const [x,y,z] = unIX(m.i); if (!dest.has(m.i)){ notifyObservers(x,y,z); updateAround(x,y,z); } }
+  for (const c of cells){ const [x,y,z] = unIX(c); notifyObservers(x,y,z); updateAround(x,y,z); }
+}
+function processBlockEvents(){
+  const evs = blockEvents.splice(0);
+  for (const e of evs){
+    const id = ids[e.i]; if (!B[id].piston) continue;
+    const [x,y,z] = unIX(e.i); const st = states.get(e.i); if (st.busy > gameTime) continue;
+    const should = pistonShould(x,y,z,st.f); if (should !== e.ext || st.ext === should) continue;
+    const sticky = !!B[id].sticky;
+    if (should){
+      const res = resolvePush(x,y,z,st.f,true); if (!res) continue;
+      setRaw(x,y,z,id,{...st, ext:true, busy:gameTime+2}); notifyObservers(x,y,z);
+      applyMove(res, [x,y,z], st.f, true, sticky); updateAround(x,y,z);
+      sfx('piston_out', x,y,z);
+    } else {
+      const f = DIRS[st.f]; const hx=x+f[0], hy=y+f[1], hz=z+f[2];
+      setRaw(x,y,z,id,{...st, ext:false, busy:gameTime+2}); notifyObservers(x,y,z);
+      if (getId(hx,hy,hz)===HEAD || getId(hx,hy,hz)===MOVING){ setRaw(hx,hy,hz,AIR,null); addMoveVisual(HEAD, {f:st.f, sticky}, hx,hy,hz, DIRS[opp(st.f)]); notifyObservers(hx,hy,hz); updateAround(hx,hy,hz); }
+      if (sticky){ const res = resolvePush(x,y,z,st.f,false); if (res && res.moved.length) applyMove(res, [x,y,z], st.f, false, sticky); }
+      updateAround(x,y,z);
+      sfx('piston_in', x,y,z);
+    }
+  }
+}
+function finishMoving(){
+  for (let j=movingJobs.length-1; j>=0; j--){
+    const job = movingJobs[j]; if (job.at > gameTime) continue; movingJobs.splice(j,1);
+    for (const c of job.cells){ if (ids[c]!==MOVING) continue; const [x,y,z] = unIX(c); const b = states.get(c).blk; setBlock(x,y,z,b.id,b.st); pushEntitiesOut(x,y,z,b.id); }
+  }
+  for (const c of [...movingVisuals]) if (c.until <= gameTime) removeMoveVisual(c);
+}
+
+// ---------- periodic things: plates, daylight ----------
+const activePlates = new Set();
+function tickPlates(ents){
+  const touched = new Map();
+  for (const e of ents){
+    const fy = Math.floor(e.y + 0.01); const r = e.hw;
+    for (let x=Math.floor(e.x-r); x<=Math.floor(e.x+r); x++) for (let z=Math.floor(e.z-r); z<=Math.floor(e.z+r); z++){
+      const id = getId(x,fy,z); if (KIND[id]!=='plate') continue;
+      if (e.x+r <= x+1/16 || e.x-r >= x+15/16 || e.z+r <= z+1/16 || e.z-r >= z+15/16 || e.y > fy + 0.25) continue;
+      const k = IX(x,fy,z); const t = touched.get(k) || {mob:0, all:0}; t.all++; if (e.mob) t.mob++; touched.set(k,t);
+    }
+  }
+  for (const k of new Set([...touched.keys(), ...activePlates])){
+    if (KIND[ids[k]]!=='plate'){ activePlates.delete(k); continue; }
+    const [x,y,z] = unIX(k); const st = states.get(k); const kind = B[ids[k]].plate; const t = touched.get(k) || {mob:0, all:0};
+    const p = kind==='mob' ? (t.mob?15:0) : kind==='all' ? (t.all?15:0) : kind==='light' ? Math.ceil(Math.min(t.all,60)*15/60) : Math.ceil(Math.min(t.all,640)*15/640);
+    if (p > 0){ activePlates.add(k); if (p !== st.p){ if (!st.p) sfx('click_on',x,y,z); setBlock(x,y,z,ids[k],{p, last:gameTime}); } else st.last = gameTime; }
+    else if (st.p > 0 && gameTime - (st.last||0) >= (kind==='light'||kind==='heavy' ? 10 : 20)){ setBlock(x,y,z,ids[k],{p:0}); activePlates.delete(k); sfx('click_off',x,y,z); }
+  }
+}
+function daylightPower(x,y,z,inv){
+  const sky = inB(x,y,z) ? skyL[IX(x,y,z)] : 15;
+  const ang = (timeOfDay/24000)*Math.PI*2; const sun = Math.sin(ang);
+  let v = Math.round(sky * clamp(sun*1.6+0.15, 0, 1));
+  if (inv) v = 15 - v;
+  return clamp(v,0,15);
+}
+function tickDaylight(){
+  for (const [i,st] of states){ if (KIND[ids[i]]!=='daylight') continue; const [x,y,z] = unIX(i); const p = daylightPower(x,y,z,st.inv); if (p !== st.p) setBlock(x,y,z,ids[i],{...st, p}); }
+}
+
+// ---------- one game tick ----------
+let tpsCount = 0;
+function gameTick(){
+  gameTime++; tpsCount++;
+  if (dayCycle) timeOfDay = (timeOfDay + 1) % 24000;
+  // 1. scheduled ticks due now
+  let n = 0;
+  while (heap.length && heap[0].t <= gameTime && n < 65536){ const e = hpop(); schedSet.delete(e.i); n++; if (ids[e.i] !== e.id) continue; scheduledTick(e.i); drain(); }
+  // 2. block events (pistons)
+  processBlockEvents(); drain();
+  // 3. moving blocks finish
+  finishMoving(); drain();
+  // 4. entities (player, tnt, falling blocks, items) and things that react to them
+  tickEntities(); drain();
+  if (gameTime % 20 === 0){ tickDaylight(); drain(); }
+}
+// ===== 45-entities.js =====
+// ======================================================================
+// Physics + Entities (player, primed TNT, falling blocks, dropped items)
+// ======================================================================
+const DT = 1 / TPS;
+const P = {type:'player', x:64.5, y:GROUND, z:52.5, px:64.5, py:GROUND, pz:52.5, vx:0, vy:0, vz:0, hw:0.3, h:1.8, mob:true,
+  onGround:false, fly:false, sneak:false, sprint:false, yaw:Math.PI, pitch:-0.25, walkDist:0, stepAcc:0};
+const entities = [];         // non-player entities
+const keys = new Set();
+let input = {fw:0, st:0, jump:false, down:false};
+
+// ---------- collision boxes ----------
+function blockBoxes(x,y,z){
+  const id = getId(x,y,z); if (id===AIR || id===MOVING) return null;
+  const c = B[id].collide; if (c==='none') return null; if (c==='full') return [[0,0,0,1,1,1]];
+  const r = c(getSt(x,y,z) || defaultState(id) || {}); return r==='full' ? [[0,0,0,1,1,1]] : r;
+}
+function boxesIn(x0,y0,z0,x1,y1,z1){
+  const out = [];
+  for (let x=Math.floor(x0); x<=Math.floor(x1); x++) for (let y=Math.floor(y0)-1; y<=Math.floor(y1); y++) for (let z=Math.floor(z0); z<=Math.floor(z1); z++){
+    if (y < 0){ out.push([x,y,z,x+1,y+1,z+1]); continue; }
+    if (x<0||z<0||x>=W||z>=W){ out.push([x,y,z,x+1,y+1,z+1]); continue; }
+    const bs = blockBoxes(x,y,z); if (!bs) continue;
+    for (const b of bs) out.push([x+b[0],y+b[1],z+b[2],x+b[3],y+b[4],z+b[5]]);
+  }
+  return out;
+}
+// move entity e along one axis by d, clipping against boxes; returns actual distance
+function moveAxis(e, axis, d){
+  if (d === 0) return 0;
+  const mn = [e.x-e.hw, e.y, e.z-e.hw], mx = [e.x+e.hw, e.y+e.h, e.z+e.hw];
+  const lo = mn.slice(), hi = mx.slice(); if (d>0) hi[axis] += d; else lo[axis] += d;
+  const bs = boxesIn(lo[0],lo[1],lo[2],hi[0],hi[1],hi[2]);
+  const o1 = (axis+1)%3, o2 = (axis+2)%3, eps = 1e-7;
+  for (const b of bs){
+    if (b[3+o1] <= mn[o1]+eps || b[o1] >= mx[o1]-eps || b[3+o2] <= mn[o2]+eps || b[o2] >= mx[o2]-eps) continue;
+    if (d > 0 && b[axis] >= mx[axis]-eps) d = Math.min(d, b[axis] - mx[axis]);
+    else if (d < 0 && b[3+axis] <= mn[axis]+eps) d = Math.max(d, b[3+axis] - mn[axis]);
+  }
+  if (axis===0) e.x += d; else if (axis===1) e.y += d; else e.z += d;
+  return d;
+}
+function entityCollides(e){ const bs = boxesIn(e.x-e.hw, e.y, e.z-e.hw, e.x+e.hw, e.y+e.h, e.z+e.hw);
+  return bs.some(b => b[3] > e.x-e.hw+1e-6 && b[0] < e.x+e.hw-1e-6 && b[4] > e.y+1e-6 && b[1] < e.y+e.h-1e-6 && b[5] > e.z-e.hw+1e-6 && b[2] < e.z+e.hw-1e-6); }
+function hasSupportBelow(e, x, z){ const bs = boxesIn(x-e.hw, e.y-0.6, z-e.hw, x+e.hw, e.y, z+e.hw); return bs.some(b => b[3] > x-e.hw+1e-6 && b[0] < x+e.hw-1e-6 && b[5] > z-e.hw+1e-6 && b[2] < z+e.hw-1e-6 && b[4] > e.y-0.6 && b[1] < e.y-1e-6); }
+
+// generic move: Y first, then X, then Z (with step-up for walkers)
+function moveEntity(e, dx, dy, dz, canStep){
+  const wasGround = e.onGround;
+  const ay = moveAxis(e, 1, dy);
+  e.onGround = dy < 0 && ay > dy + 1e-9;
+  if (dy !== ay) e.vy = 0;
+  const sx = e.x, sz = e.z, sy = e.y;
+  let ax = moveAxis(e, 0, dx), az = moveAxis(e, 2, dz);
+  if (canStep && (wasGround || e.onGround) && (Math.abs(ax-dx) > 1e-6 || Math.abs(az-dz) > 1e-6)){
+    // try stepping up to 0.6 blocks
+    const save = [e.x, e.y, e.z]; e.x = sx; e.y = sy; e.z = sz;
+    const up = moveAxis(e, 1, 0.6); const bx = moveAxis(e, 0, dx), bz = moveAxis(e, 2, dz); moveAxis(e, 1, -up - 0.01);
+    if (bx*bx + bz*bz > ax*ax + az*az + 1e-6){ ax = bx; az = bz; e.onGround = true; } else { e.x = save[0]; e.y = save[1]; e.z = save[2]; }
+  }
+  if (Math.abs(ax-dx) > 1e-6) e.vx = 0;
+  if (Math.abs(az-dz) > 1e-6) e.vz = 0;
+}
+
+// ---------- player tick (20 TPS) ----------
+function tickPlayer(){
+  P.px = P.x; P.py = P.y; P.pz = P.z;
+  const fw = input.fw, st = input.st;
+  const sinY = Math.sin(P.yaw), cosY = Math.cos(P.yaw);
+  let mx = -sinY*fw + cosY*st, mz = -cosY*fw - sinY*st; const ml = Math.hypot(mx,mz); if (ml > 0){ mx/=ml; mz/=ml; }
+  if (fw <= 0) P.sprint = false;
+  P.sneak = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  let speed = P.fly ? (P.sprint ? 21 : 11) : P.sneak ? 1.3 : P.sprint ? 5.6 : 4.3;
+  const k = P.fly ? 0.45 : P.onGround ? 0.62 : 0.18;
+  P.vx += (mx*speed - P.vx) * k; P.vz += (mz*speed - P.vz) * k;
+  if (P.fly){
+    const v = (input.jump ? 1 : 0) - (P.sneak ? 1 : 0); P.vy += (v*7.5 - P.vy) * 0.5;
+  } else {
+    if (input.jump && P.onGround){ P.vy = 9; if (P.sprint){ P.vx += mx*1.2; P.vz += mz*1.2; } }
+  }
+  let dy;
+  if (P.fly) dy = P.vy*DT;
+  else { dy = (P.vy - 32*DT/2) * DT; P.vy -= 32*DT; if (P.vy < -78) P.vy = -78; }
+  let dx = P.vx*DT, dz = P.vz*DT;
+  if (P.sneak && P.onGround && !P.fly){ // don't walk off edges while sneaking
+    if (!hasSupportBelow(P, P.x+dx, P.z)) { dx = 0; P.vx = 0; }
+    if (!hasSupportBelow(P, P.x+dx, P.z+dz)) { dz = 0; P.vz = 0; }
+  }
+  moveEntity(P, dx, dy, dz, true);
+  if (P.fly && P.onGround) P.fly = false;
+  P.x = clamp(P.x, 0.3, W-0.3); P.z = clamp(P.z, 0.3, W-0.3); if (P.y > H+30) { P.y = H+30; P.vy = 0; }
+  if (P.y < -20){ P.y = GROUND+1; P.vy = 0; }
+  // footsteps
+  const moved = Math.hypot(P.x-P.px, P.z-P.pz);
+  if (P.onGround && moved > 0.01){ P.stepAcc += moved; if (P.stepAcc > 1.7){ P.stepAcc = 0; const id = getId(Math.floor(P.x), Math.floor(P.y-0.2), Math.floor(P.z)); if (id) sfxStep(B[id].snd); } }
+  P.walkDist += moved;
+  // sculk-like vibration is not in this phase
+}
+
+// ---------- other entities ----------
+function primeTNT(x,y,z,fuse){
+  const e = {type:'tnt', x:x+0.5, y, z:z+0.5, px:x+0.5, py:y, pz:z+0.5, vx:(Math.random()-0.5)*0.04*TPS, vy:0.2*TPS, vz:(Math.random()-0.5)*0.04*TPS, hw:0.49, h:0.98, fuse, mob:false, all:true};
+  e.mesh = new THREE.Mesh(singleBlockGeometry(BI.tnt, null, [1,0]), matEntity); e.mesh.geometry.translate(-0.5,0,-0.5);
+  e.flash = new THREE.Mesh(new THREE.BoxGeometry(1.02,1.02,1.02), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.55, depthWrite:false})); e.flash.position.y = 0.5; e.mesh.add(e.flash);
+  scene.add(e.mesh); entities.push(e); sfx('fuse', x,y,z);
+}
+function startFalling(x,y,z,id){
+  setBlock(x,y,z,AIR,null);
+  const e = {type:'fall', id, x:x+0.5, y, z:z+0.5, px:x+0.5, py:y, pz:z+0.5, vx:0, vy:0, vz:0, hw:0.49, h:0.98, mob:false};
+  e.mesh = new THREE.Mesh(singleBlockGeometry(id, null, [1,0]), matEntity); e.mesh.geometry.translate(-0.5,0,-0.5); scene.add(e.mesh); entities.push(e);
+}
+function dropItem(key, x,y,z, vx,vy,vz){
+  const e = {type:'item', key, x, y, z, px:x, py:y, pz:z, vx, vy, vz, hw:0.125, h:0.25, mob:false, age:0};
+  const tex = new THREE.TextureLoader().load(ICONS[key]); tex.magFilter = THREE.NearestFilter;
+  e.mesh = new THREE.Sprite(new THREE.SpriteMaterial({map:tex})); e.mesh.scale.set(0.35,0.35,0.35); scene.add(e.mesh); entities.push(e);
+}
+function removeEntity(e){ scene.remove(e.mesh); e.dead = true; }
+function explode(cx,cy,cz,power){
+  sfx('boom', cx,cy,cz);
+  for (let i=0;i<40;i++) spawnP(cx+(Math.random()-0.5)*3, cy+(Math.random()-0.2)*2.5, cz+(Math.random()-0.5)*3, (Math.random()-0.5)*4, Math.random()*3, (Math.random()-0.5)*4, [0.85,0.85,0.85].map(v=>v*(0.7+Math.random()*0.3)), 0.4+Math.random()*0.4, 0.9+Math.random()*0.6, -0.5);
+  for (let i=0;i<10;i++) spawnP(cx, cy+0.5, cz, (Math.random()-0.5)*8, Math.random()*6, (Math.random()-0.5)*8, [1,0.75,0.3], 0.3, 0.3, 0, 1.2);
+  const r = power*0.85;
+  if (settings.tntBreak){
+    for (let x=Math.floor(cx-r-1); x<=cx+r+1; x++) for (let y=Math.floor(cy-r-1); y<=cy+r+1; y++) for (let z=Math.floor(cz-r-1); z<=cz+r+1; z++){
+      if (!inB(x,y,z)) continue; const id = getId(x,y,z); if (id===AIR || id===MOVING) continue;
+      const d = Math.hypot(x+0.5-cx, y+0.5-cy, z+0.5-cz); if (d > r*(0.7+Math.random()*0.45)) continue;
+      if (B[id].push==='block' || id===BI.obsidian || id===BI.bedrock) continue;
+      if (B[id].tnt){ setBlock(x,y,z,AIR,null); primeTNT(x,y,z, 10 + Math.floor(Math.random()*20)); continue; }
+      breakBlock(x,y,z,false);
+    }
+  }
+  for (const e of [P, ...entities]){ const dx = e.x-cx, dy = e.y+e.h/2-cy, dz = e.z-cz; const d = Math.hypot(dx,dy,dz); if (d < r*2 && d > 0.01){ const f = (1 - d/(r*2)) * 22; e.vx += dx/d*f; e.vy += dy/d*f*0.8 + 3; e.vz += dz/d*f; if (e===P) P.onGround = false; } }
+}
+function tickEntities(){
+  for (const e of entities){
+    if (e.dead) continue; e.px = e.x; e.py = e.y; e.pz = e.z;
+    if (e.type==='tnt'){
+      e.vy -= 0.04*TPS*TPS*DT; moveEntity(e, e.vx*DT, e.vy*DT, e.vz*DT, false); e.vx *= 0.98; e.vy *= 0.98; e.vz *= 0.98; if (e.onGround){ e.vx *= 0.7; e.vz *= 0.7; }
+      e.fuse--; if (e.fuse % 3 === 0) spawnP(e.x, e.y+1.05, e.z, 0, 0.6, 0, [0.4,0.4,0.4], 0.12, 0.8, -0.2);
+      if (e.fuse <= 0){ removeEntity(e); explode(e.x, e.y+0.49, e.z, 4); }
+    } else if (e.type==='fall'){
+      e.vy -= 0.04*TPS*TPS*DT; moveEntity(e, 0, e.vy*DT, 0, false); e.vy *= 0.98;
+      if (e.onGround){ removeEntity(e); const x = Math.floor(e.x), y = Math.round(e.y), z = Math.floor(e.z); const cur = getId(x,y,z); if (cur===AIR || B[cur].push==='destroy'){ if (cur!==AIR) breakBlock(x,y,z,false); setBlock(x,y,z,e.id,null); sfxPlace(e.id); } }
+    } else if (e.type==='item'){
+      e.age++; e.vy -= 0.04*TPS*TPS*DT; moveEntity(e, e.vx*DT, e.vy*DT, e.vz*DT, false); e.vx *= 0.9; e.vz *= 0.9; e.vy *= 0.98;
+      if (e.onGround){ e.vx *= 0.6; e.vz *= 0.6; }
+      if (e.age > 6000) removeEntity(e);
+    }
+  }
+  for (let i=entities.length-1;i>=0;i--) if (entities[i].dead) entities.splice(i,1);
+  tickPlates([P, ...entities]);
+}
+function pushEntitiesOut(x,y,z,id){
+  const bs = blockBoxes(x,y,z); if (!bs) return;
+  for (const e of [P, ...entities]){
+    for (const b of bs){ if (e.x+e.hw > x+b[0] && e.x-e.hw < x+b[3] && e.y+e.h > y+b[1] && e.y < y+b[4] && e.z+e.hw > z+b[2] && e.z-e.hw < z+b[5]){ e.y = y+b[4]; e.py = e.y; e.vy = Math.max(e.vy, 0); } }
+  }
+}
+
+// ---------- piston move visuals ----------
+const movingVisuals = new Set();
+function addMoveVisual(id, st, x,y,z, md){
+  const L = lightAt(x,y,z);
+  const mesh = new THREE.Mesh(singleBlockGeometry(id, st, [Math.max(L[0],4)/15, L[1]/15]), id===HEAD ? matSolid : (B[id].render==='trans' ? matTrans : matSolid));
+  scene.add(mesh);
+  const v = {mesh, x,y,z, md, t0: gameTime, until: gameTime + 3}; movingVisuals.add(v); return v;
+}
+function removeMoveVisual(v){ scene.remove(v.mesh); v.mesh.geometry.dispose(); movingVisuals.delete(v); }
+
+// ---------- breaking ----------
+function breakBlock(x,y,z, fx){
+  const id = getId(x,y,z); if (id===AIR) return;
+  const st = getSt(x,y,z); const d = B[id];
+  if (fx){ breakParticles(x,y,z,id); sfxBreak(id); }
+  setBlock(x,y,z,AIR,null);
+  if (d.door){ const oy = st.top ? y-1 : y+1; if (getId(x,oy,z)===id) setBlock(x,oy,z,AIR,null); }
+  if (d.piston && st.ext){ const f = DIRS[st.f]; if (getId(x+f[0],y+f[1],z+f[2])===HEAD) setBlock(x+f[0],y+f[1],z+f[2],AIR,null); }
+  if (id===HEAD){ const f = DIRS[opp(st.f)]; const bid = getId(x+f[0],y+f[1],z+f[2]); if (B[bid].piston) setBlock(x+f[0],y+f[1],z+f[2],AIR,null); }
+  if (d.sign) removeSignMesh(IX(x,y,z));
+}
+
+// ---------- dust model (needs world neighbours) ----------
+function dustModel(st, x, y, z){
+  const c = (x===undefined) ? [0,0,0,0,0,0] : dustConn(x,y,z);
+  const tint = DUST_COL[st.p||0], emit = st.p > 0 ? 0.3 + 0.7*st.p/15 : 0; const o = {tint, emit}; const h = 0.25;
+  const n = HORIZ.filter(d=>c[d]>0);
+  let arms;
+  if (n.length===0) arms = st.dot ? [] : HORIZ; else if (n.length===1) arms = [n[0], opp(n[0])]; else arms = n;
+  const straight = arms.length===2 && axisOf(arms[0])===axisOf(arms[1]);
+  const bs = [];
+  if (straight){ if (axisOf(arms[0])===0) bs.push(bx(0,0,5,16,h,11,'dust',o)); else bs.push(bx(5,0,0,11,h,16,'dust',o)); }
+  else {
+    bs.push(bx(5,0,5,11,h,11,'dust',o));
+    for (const d of arms){ if (d===E) bs.push(bx(11,0,6,16,h,10,'dust',o)); if (d===Wd) bs.push(bx(0,0,6,5,h,10,'dust',o)); if (d===S) bs.push(bx(6,0,11,10,h,16,'dust',o)); if (d===Nn) bs.push(bx(6,0,0,10,h,5,'dust',o)); }
+  }
+  for (const d of HORIZ){ if (c[d]!==2) continue;
+    if (d===E) bs.push(bx(15.7,0,6,15.95,16.2,10,'dust',o)); if (d===Wd) bs.push(bx(0.05,0,6,0.3,16.2,10,'dust',o));
+    if (d===S) bs.push(bx(6,0,15.7,10,16.2,15.95,'dust',o)); if (d===Nn) bs.push(bx(6,0,0.05,10,16.2,0.3,'dust',o)); }
+  return bs;
+}
+// ===== 50-audio.js =====
+// ======================================================================
+// Audio: everything synthesized with Web Audio
+// ======================================================================
+let actx = null, master = null, noiseBuf = null;
+function audio(){
+  if (!actx){ try { actx = new AudioContext(); master = actx.createGain(); master.gain.value = settings.vol/100; master.connect(actx.destination);
+    noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1; } catch(e){ return null; } }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function distGain(x,y,z){ if (x===undefined) return 1; const d = Math.hypot(x+0.5-P.x, y+0.5-(P.y+1.6), z+0.5-P.z); return Math.max(0, 1 - d/32); }
+function osc(type, f0, f1, dur, vol, delay=0, dest){
+  const a = audio(); if (!a || vol<=0) return; const t = a.currentTime + delay;
+  const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 && f1!==f0) o.frequency.exponentialRampToValueAtTime(f1, t+dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t+0.005); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g).connect(dest || master); o.start(t); o.stop(t+dur+0.05);
+}
+function noise(dur, vol, type='bandpass', f=1200, q=1, delay=0, fEnd){
+  const a = audio(); if (!a || vol<=0) return; const t = a.currentTime + delay;
+  const s = a.createBufferSource(); s.buffer = noiseBuf; const fl = a.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); if (fEnd) fl.frequency.exponentialRampToValueAtTime(fEnd, t+dur); fl.Q.value = q;
+  const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  s.connect(fl).connect(g).connect(master); s.start(t, Math.random()*0.5); s.stop(t+dur+0.05);
+}
+const MAT_SND = {
+  stone: (v,p)=>{ noise(0.12, 0.35*v, 'bandpass', 900*p, 0.8); osc('triangle', 160*p, 90*p, 0.08, 0.12*v); },
+  wood:  (v,p)=>{ noise(0.1, 0.3*v, 'bandpass', 500*p, 1.5); osc('sine', 220*p, 140*p, 0.1, 0.18*v); },
+  glass: (v,p)=>{ noise(0.08, 0.25*v, 'highpass', 3000*p, 0.7); osc('sine', 1800*p, 1700*p, 0.25, 0.06*v); osc('sine', 2600*p, 2500*p, 0.18, 0.04*v); },
+  grass: (v,p)=>{ noise(0.14, 0.3*v, 'lowpass', 1400*p, 0.6); },
+  sand:  (v,p)=>{ noise(0.16, 0.3*v, 'bandpass', 2400*p, 0.5); },
+  gravel:(v,p)=>{ for (let i=0;i<3;i++) noise(0.05, 0.25*v, 'bandpass', (900+Math.random()*900)*p, 1, i*0.025); },
+  metal: (v,p)=>{ noise(0.08, 0.25*v, 'bandpass', 2000*p, 2); osc('square', 640*p, 600*p, 0.18, 0.04*v); osc('sine', 1280*p, 1250*p, 0.3, 0.05*v); },
+  wool:  (v,p)=>{ noise(0.12, 0.25*v, 'lowpass', 600*p, 0.4); },
+  slime: (v,p)=>{ osc('sine', 300*p, 120*p, 0.15, 0.2*v); noise(0.08, 0.15*v, 'lowpass', 700*p); },
+};
+function sfxMat(mat, v, p){ (MAT_SND[mat] || MAT_SND.stone)(v, p); }
+function sfxPlace(id){ sfxMat(B[id].snd, 0.9, 1.0); }
+function sfxBreak(id){ sfxMat(B[id].snd, 1.0, 0.8); }
+function sfxStep(mat){ sfxMat(mat, 0.35, 1.1 + Math.random()*0.1); }
+function sfx(name, x,y,z, extra){
+  const v = distGain(x,y,z); if (v<=0) return;
+  switch (name){
+    case 'click_on': osc('square', 820, 760, 0.05, 0.12*v); noise(0.03, 0.15*v, 'highpass', 3000); break;
+    case 'click_off': osc('square', 640, 600, 0.05, 0.1*v); noise(0.03, 0.12*v, 'highpass', 2500); break;
+    case 'lever': osc('square', extra ? 900 : 700, extra ? 850 : 650, 0.04, 0.12*v); noise(0.04, 0.2*v, 'bandpass', 2500, 2); break;
+    case 'piston_out': noise(0.22, 0.35*v, 'lowpass', 1800, 0.7, 0, 400); osc('sawtooth', 120, 70, 0.18, 0.08*v); break;
+    case 'piston_in': noise(0.2, 0.3*v, 'lowpass', 900, 0.7, 0, 2000); osc('sawtooth', 90, 130, 0.16, 0.07*v); break;
+    case 'fizz': noise(0.4, 0.25*v, 'highpass', 4000, 0.5); break;
+    case 'fuse': noise(1.2, 0.18*v, 'highpass', 5000, 0.5, 0, 2000); break;
+    case 'boom': noise(1.6, 0.9*v, 'lowpass', 1400, 0.5, 0, 60); osc('sine', 70, 30, 1.0, 0.6*v); break;
+    case 'door': sfxMat('wood', v, extra ? 1.0 : 0.85); osc('triangle', extra ? 300 : 260, extra ? 360 : 200, 0.25, 0.06*v); break;
+    case 'iron_door': sfxMat('metal', v, extra ? 0.7 : 0.6); break;
+    case 'bulb': osc('sine', 1200, 1500, 0.08, 0.08*v); break;
+  }
+}
+// instruments by block below (own synth recipes)
+function instrumentFor(id){
+  const d = B[id]; const n = d.name;
+  if (d.snd==='wood' || n.startsWith('log') || n.startsWith('planks')) return 'bass';
+  if (n==='sand' || n==='gravel') return 'snare';
+  if (n==='glass' || n.startsWith('glass_') || n==='sea_lantern') return 'hat';
+  if (n==='stone' || n.includes('cobble') || n.includes('brick') || n==='obsidian' || n==='deepslate' || n==='bedrock' || n==='quartz_block' || n==='sandstone' || n==='smooth_stone') return 'kick';
+  if (n==='clay') return 'flute';
+  if (n==='gold_block') return 'bell';
+  if (n.startsWith('wool_')) return 'guitar';
+  if (n==='iron_block') return 'xylo';
+  if (n==='emerald_block') return 'didgeridoo';
+  if (n==='glowstone') return 'banjo';
+  if (n==='diamond_block' || n==='lapis_block' || n==='copper_bulb') return 'pling';
+  return 'harp';
+}
+const INSTR_TH = {harp:'พิณ', bass:'เบส', snare:'กลองสแนร์', hat:'ไฮแฮท', kick:'กลองเบส', flute:'ขลุ่ย', bell:'ระฆังแก้ว', guitar:'กีตาร์', xylo:'ระนาด', didgeridoo:'ดิดเจอริดู', banjo:'แบนโจ', pling:'เปียโนไฟฟ้า'};
+function noteFreq(n){ return 370 * Math.pow(2, (n-12)/12); }  // n=12 is F#4
+function playInstrument(inst, n, v){
+  const f = noteFreq(n);
+  switch (inst){
+    case 'harp': osc('triangle', f, f, 0.9, 0.22*v); osc('sine', f*2, f*2, 0.4, 0.06*v); break;
+    case 'bass': osc('triangle', f/4, f/4, 0.6, 0.35*v); osc('sine', f/2, f/2, 0.3, 0.1*v); break;
+    case 'snare': noise(0.18, 0.4*v, 'bandpass', 1800 + n*60, 0.7); osc('triangle', 200, 160, 0.08, 0.1*v); break;
+    case 'hat': noise(0.06, 0.35*v, 'highpass', 6000 + n*80, 0.7); break;
+    case 'kick': osc('sine', 160 + n*6, 45, 0.25, 0.5*v); break;
+    case 'flute': osc('sine', f*2, f*2, 0.7, 0.2*v); osc('sine', f*4, f*4, 0.3, 0.03*v); break;
+    case 'bell': osc('sine', f*2, f*2, 1.6, 0.18*v); osc('sine', f*2*2.76, f*2*2.76, 0.8, 0.06*v); break;
+    case 'guitar': osc('sawtooth', f/2, f/2, 0.6, 0.1*v); osc('triangle', f, f, 0.4, 0.08*v); break;
+    case 'xylo': osc('sine', f*2, f*2, 0.35, 0.3*v); osc('sine', f*8, f*8, 0.08, 0.06*v); break;
+    case 'didgeridoo': osc('sawtooth', f/4, f/4, 0.9, 0.12*v); break;
+    case 'banjo': osc('square', f, f, 0.35, 0.08*v); osc('triangle', f*2, f*2, 0.25, 0.1*v); break;
+    case 'pling': osc('sine', f, f, 0.9, 0.22*v); osc('square', f*2, f*2, 0.12, 0.04*v); break;
+  }
+}
+const NOTE_NAMES = ['F#','G','G#','A','A#','B','C','C#','D','D#','E','F'];
+function noteColor(n){ const h = n/24; const c = new THREE.Color().setHSL((0.33 - h*0.9 + 1) % 1, 0.9, 0.55); return [c.r, c.g, c.b]; }
+function playNoteBlock(x,y,z,n){
+  if (getId(x,y+1,z) !== AIR) return;       // needs air above
+  const v = distGain(x,y,z); playInstrument(instrumentFor(getId(x,y-1,z)), n, v);
+  spawnP(x+0.5, y+1.2, z+0.5, 0, 1.1, 0, noteColor(n), 0.35, 0.8, 0, 0.6, 1);
+}
+function ringBell(x,y,z){ const v = distGain(x,y,z); osc('sine', 880, 880, 2.2, 0.25*v); osc('sine', 880*2.4, 880*2.4, 1.2, 0.08*v); osc('sine', 880*0.5, 880*0.5, 1.6, 0.08*v); }
+// ===== 60-ui.js =====
+// ======================================================================
+// UI: settings, hotbar, creative inventory, menu, debug screen, commands
+// ======================================================================
+const SETTINGS_KEY = 'glowwire.settings.v2';
+const settings = Object.assign({fov:70, sens:100, gui:3, rd:8, vol:70, gam:50, cycle:true, tntBreak:true, bloom:true, nums:false},
+  (()=>{ try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch(e){ return {}; } })());
+let timeOfDay = 1000, dayCycle = settings.cycle;
+function saveSettings(){ try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch(e){} }
+function applySettings(){
+  camera.fov = settings.fov; camera.updateProjectionMatrix();
+  document.documentElement.style.setProperty('--u', settings.gui + 'px');
+  const far = settings.rd * 16; UNI.uFogRange.value.set(far*0.72, far); camera.far = far + 260; camera.updateProjectionMatrix();
+  if (master) master.gain.value = settings.vol/100;
+  UNI.uGamma.value = 0.25 + settings.gam/100*0.6;
+  dayCycle = settings.cycle;
+  $('v-fov').textContent = settings.fov; $('v-sens').textContent = settings.sens + '%'; $('v-gui').textContent = settings.gui; $('v-rd').textContent = settings.rd;
+  $('v-vol').textContent = settings.vol + '%'; $('v-gam').textContent = settings.gam + '%';
+  $('t-cycle').textContent = 'กลางวัน-กลางคืน: ' + (settings.cycle ? 'หมุน' : 'หยุด');
+  $('t-tnt').textContent = 'TNT ทำลายบล็อก: ' + (settings.tntBreak ? 'เปิด' : 'ปิด');
+  $('t-bloom').textContent = 'แสงฟุ้ง: ' + (settings.bloom ? 'เปิด' : 'ปิด');
+  $('t-nums').textContent = 'ตัวเลขระดับไฟ: ' + (settings.nums ? 'เปิด' : 'ปิด');
+  saveSettings();
+}
+for (const [k,id] of [['fov','s-fov'],['sens','s-sens'],['gui','s-gui'],['rd','s-rd'],['vol','s-vol'],['gam','s-gam']]){
+  const el = $(id); el.value = settings[k]; el.addEventListener('input', ()=>{ settings[k] = +el.value; applySettings(); });
+}
+$('t-cycle').onclick = ()=>{ settings.cycle = !settings.cycle; applySettings(); };
+$('t-tnt').onclick = ()=>{ settings.tntBreak = !settings.tntBreak; applySettings(); };
+$('t-bloom').onclick = ()=>{ settings.bloom = !settings.bloom; applySettings(); };
+$('t-nums').onclick = ()=>{ settings.nums = !settings.nums; applySettings(); };
+
+// ---------- messages ----------
+function msg(text){ const d = document.createElement('div'); d.textContent = text; $('msgs').appendChild(d); setTimeout(()=>{ d.style.opacity = 0; setTimeout(()=>d.remove(), 700); }, 7000); while ($('msgs').children.length > 8) $('msgs').firstChild.remove(); }
+
+// ---------- inventory data ----------
+const ITEM_BY = {}; for (const it of ITEMS) ITEM_BY[it.key] = it;
+const hotbar = ['dust','torch','repeater','comparator','lever','lamp','sticky_piston','observer','stone'];
+const storage = Array(27).fill(null);
+let sel = 0, cursor = null;
+function itemName(k){ const it = ITEM_BY[k]; return it ? it.th : k; }
+
+// ---------- hotbar ----------
+const hotbarEl = $('hotbar');
+function drawHotbar(){
+  hotbarEl.innerHTML = hotbar.map((k,i)=>`<div class="hs${i===sel?' sel':''}">${k ? `<img src="${ICONS[k]}" alt="${itemName(k)}">` : ''}</div>`).join('');
+}
+let nameTimer = 0;
+function selectSlot(i, show=true){
+  sel = (i+9)%9; drawHotbar();
+  const k = hotbar[sel]; const el = $('itemname');
+  if (show && k){ el.textContent = itemName(k); el.style.transition = 'none'; el.style.opacity = 1; clearTimeout(nameTimer); nameTimer = setTimeout(()=>{ el.style.transition = 'opacity .5s'; el.style.opacity = 0; }, 2000); }
+}
+
+// ---------- creative inventory ----------
+const TABS = [
+  {id:'redstone', th:'วงจรสัญญาณ', icon:'dust'},
+  {id:'build', th:'บล็อกก่อสร้าง', icon:'bricks'},
+  {id:'color', th:'สีและของตกแต่ง', icon:'wool_red'},
+  {id:'transport', th:'การขนส่ง', icon:'slime'},
+  {id:'search', th:'ค้นหา', icon:'glass'},
+  {id:'inventory', th:'ช่องเก็บของผู้เล่น', icon:'planks_oak'},
+];
+let tab = 'redstone', scrollRow = 0, searchText = '';
+const tabsEl = $('tabs'), tabBody = $('tabbody'), tooltip = $('tooltip'), cursorEl = $('cursor');
+function tabItems(){
+  if (tab==='search'){ const q = searchText.trim().toLowerCase(); return ITEMS.filter(it => !q || it.th.toLowerCase().includes(q) || it.en.toLowerCase().includes(q) || it.key.includes(q)).map(i=>i.key); }
+  if (tab==='transport') return ITEMS.filter(it => ['slime','honey','sticky_piston','piston','observer','sig_block'].includes(it.key)).map(i=>i.key);
+  return ITEMS.filter(it => it.tab === tab).map(i=>i.key);
+}
+function slotHTML(k, attrs){ return `<div class="slot" ${attrs} tabindex="-1">${k ? `<img src="${ICONS[k]}" alt="">` : ''}</div>`; }
+function drawTabs(){
+  tabsEl.innerHTML = TABS.map(t=>`<button class="tab${t.id===tab?' on':''}" role="tab" aria-selected="${t.id===tab}" data-tab="${t.id}" title="${t.th}"><img src="${ICONS[t.icon]}" alt="${t.th}"></button>`).join('');
+}
+function drawInv(){
+  drawTabs();
+  const T = TABS.find(t=>t.id===tab); $('tabname').textContent = T.th;
+  $('search').classList.toggle('hidden', tab!=='search');
+  let html = '';
+  if (tab==='inventory'){
+    html += `<div id="pinvtop"><div><p class="lbl">ช่องเก็บของ</p><div class="grid9">${storage.map((k,i)=>slotHTML(k,`data-s="${i}" data-k="${k||''}"`)).join('')}</div></div></div>`;
+    html += `<div id="invbottom"><div><p class="lbl">แถบของ</p><div class="grid9">${hotbar.map((k,i)=>slotHTML(k,`data-h="${i}" data-k="${k||''}"`)).join('')}</div></div>${trashHTML()}</div>`;
+  } else {
+    const items = tabItems(); const rows = Math.max(5, Math.ceil(items.length/9)); const maxScroll = rows - 5; scrollRow = clamp(scrollRow, 0, maxScroll);
+    const vis = []; for (let i=0;i<45;i++){ const k = items[scrollRow*9 + i]; vis.push(slotHTML(k || null, k ? `data-c="${k}" data-k="${k}"` : '')); }
+    const thumbTop = maxScroll > 0 ? scrollRow / maxScroll : 0;
+    html += `<div id="gridrow"><div id="cgrid" class="grid9">${vis.join('')}</div><div id="scroll" aria-label="เลื่อนรายการ"><div id="thumb" class="${maxScroll>0?'':'off'}" style="top:calc(${thumbTop} * (${18*5}*var(--u) - 15*var(--u)))"></div></div></div>`;
+    if (!items.length) html += `<p id="emptynote">ไม่พบไอเทม</p>`;
+    if (tab==='transport') html += `<p class="lbl" style="margin-top:6px">ราง รถราง ดรอปเปอร์ ดิสเพนเซอร์ และฮอปเปอร์ ยังไม่มีในเวอร์ชันนี้</p>`;
+    html += `<div id="invbottom"><div class="grid9">${hotbar.map((k,i)=>slotHTML(k,`data-h="${i}" data-k="${k||''}"`)).join('')}</div>${trashHTML()}</div>`;
+    tabBody.dataset.max = maxScroll;
+  }
+  tabBody.innerHTML = html;
+}
+function trashHTML(){ return `<div><p class="lbl">ทิ้ง</p><div class="slot" data-trash="1" data-tip="ทิ้งไอเทม|Shift+คลิก = ล้างทุกช่อง" title="ทิ้ง"><svg width="70%" height="70%" viewBox="0 0 16 16" style="image-rendering:pixelated" aria-hidden="true"><path fill="#3b3732" d="M3 4h10v1H3zM6 2h4v2H6zM4 5h8v9H4z"/><path fill="#8c877d" d="M6 7h1v5H6zM9 7h1v5H9z"/></svg></div></div>`; }
+function setCursor(k){ cursor = k; if (k){ cursorEl.src = ICONS[k]; cursorEl.classList.remove('hidden'); } else cursorEl.classList.add('hidden'); }
+function firstEmptyHotbar(){ const i = hotbar.indexOf(null); return i >= 0 ? i : sel; }
+tabsEl.addEventListener('click', e=>{ const b = e.target.closest('.tab'); if (!b) return; tab = b.dataset.tab; scrollRow = 0; drawInv(); if (tab==='search') setTimeout(()=>$('search').focus(), 0); sfx('click_on'); });
+$('search').addEventListener('input', e=>{ searchText = e.target.value; scrollRow = 0; drawInv(); $('search').focus(); });
+tabBody.addEventListener('mousedown', e=>{
+  const s = e.target.closest('.slot'); if (!s) { const sc = e.target.closest('#scroll'); if (sc){ const r = sc.getBoundingClientRect(); const max = +tabBody.dataset.max || 0; scrollRow = Math.round((e.clientY - r.top) / r.height * max); drawInv(); dragScroll = true; } return; }
+  e.preventDefault(); const shift = e.shiftKey;
+  if (s.dataset.trash){ if (shift){ hotbar.fill(null); storage.fill(null); } setCursor(null); drawInv(); drawHotbar(); return; }
+  if (s.dataset.c){ const k = s.dataset.c;
+    if (shift){ hotbar[firstEmptyHotbar()] = k; drawHotbar(); drawInv(); return; }
+    if (cursor) setCursor(null); else setCursor(k);
+    return; }
+  const arr = s.dataset.h !== undefined ? hotbar : storage; const idx = +(s.dataset.h ?? s.dataset.s);
+  if (shift && arr[idx]){ const other = arr===hotbar ? storage : hotbar; const j = other.indexOf(null); if (j>=0){ other[j] = arr[idx]; arr[idx] = null; } drawInv(); drawHotbar(); return; }
+  const prev = arr[idx]; arr[idx] = cursor; setCursor(prev); drawInv(); drawHotbar();
+});
+let dragScroll = false;
+addEventListener('mouseup', ()=>{ dragScroll = false; });
+tabBody.addEventListener('wheel', e=>{ e.preventDefault(); scrollRow += e.deltaY > 0 ? 1 : -1; drawInv(); }, {passive:false});
+addEventListener('mousemove', e=>{
+  if (!cursorEl.classList.contains('hidden')){ cursorEl.style.left = e.clientX + 'px'; cursorEl.style.top = e.clientY + 'px'; }
+  if (dragScroll){ const sc = $('scroll'); if (sc){ const r = sc.getBoundingClientRect(); const max = +tabBody.dataset.max || 0; const nr = clamp(Math.round((e.clientY - r.top) / r.height * max), 0, max); if (nr !== scrollRow){ scrollRow = nr; drawInv(); } } }
+  const s = !locked && e.target.closest && e.target.closest('.slot');
+  if (s && (s.dataset.k || s.dataset.tip)){
+    const it = ITEM_BY[s.dataset.k]; const [a, b] = it ? [it.th, it.en] : s.dataset.tip.split('|');
+    tooltip.innerHTML = `${a}<small>${b}</small>`; tooltip.classList.remove('hidden');
+    const w = tooltip.offsetWidth; tooltip.style.left = Math.min(e.clientX + 14, innerWidth - w - 4) + 'px'; tooltip.style.top = (e.clientY - 26) + 'px';
+  } else tooltip.classList.add('hidden');
+});
+function openInv(){ invOpen = true; drawInv(); $('inv').classList.remove('hidden'); document.exitPointerLock(); }
+function closeInv(relock){
+  invOpen = false; $('inv').classList.add('hidden'); tooltip.classList.add('hidden');
+  if (cursor){ const i = hotbar.indexOf(null); if (i>=0) hotbar[i] = cursor; else { const j = storage.indexOf(null); if (j>=0) storage[j] = cursor; } setCursor(null); }
+  drawHotbar(); if (relock) lock(); else showMenu('m-main');
+}
+
+// ---------- menu ----------
+let locked = false, invOpen = false, chatOpen = false, signOpen = false, hudHidden = false, showF3 = false, camMode = 0;
+function lock(){ try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(()=>{}); } catch(e){} }
+function showMenu(page){ $('menu').classList.remove('hidden'); for (const el of $('menu').querySelectorAll(':scope > .col')) el.classList.toggle('hidden', el.id !== page); }
+$('menu').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if (!b) return; audio(); sfx('click_on');
+  if (b.dataset.page) showMenu(b.dataset.page);
+  const a = b.dataset.act;
+  if (a==='resume') lock();
+  if (a==='save'){ saveWorld(true); }
+  if (a==='load'){ if (loadWorld()) { msg('โหลดโลกที่บันทึกไว้แล้ว'); lock(); } else msg('ยังไม่มีโลกที่บันทึกไว้'); }
+  if (a==='wipe'){ if (confirm('ล้างโลกให้เหลือแต่พื้น? ของที่สร้างไว้จะหายหมด')){ newWorld(); saveWorld(); lock(); } }
+  if (a==='export') exportWorld();
+  if (a==='import') $('importfile').click();
+});
+$('importfile').addEventListener('change', async e=>{ const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); applySave(j); msg('นำเข้าโลกแล้ว'); } catch(err){ msg('ไฟล์นี้ไม่ใช่โลกของ Glowwire'); } e.target.value = ''; });
+document.addEventListener('pointerlockchange', ()=>{
+  locked = document.pointerLockElement === canvas;
+  if (locked){ $('menu').classList.add('hidden'); $('inv').classList.add('hidden'); invOpen = false; $('btn-resume').textContent = 'กลับเข้าเกม'; }
+  else { keys.clear(); input = {fw:0, st:0, jump:false}; mouseL = mouseR = false; if (!invOpen && !chatOpen && !signOpen) showMenu('m-main'); }
+  updateHudVis();
+});
+function updateHudVis(){ const on = !hudHidden; $('hud').style.display = on ? '' : 'none'; $('cross').style.display = locked && on && camMode===0 ? '' : 'none'; $('f3l').classList.toggle('hidden', !showF3); $('f3r').classList.toggle('hidden', !showF3); }
+
+// ---------- debug screen ----------
+let fps = 0, tps = 0;
+const FACING_NAME = {[Nn]:'north (-Z)', [S]:'south (+Z)', [E]:'east (+X)', [Wd]:'west (-X)'};
+function stateText(id, st){
+  if (!st) return '';
+  const out = []; const k = KIND[id];
+  if (k==='dust') out.push(`power=${st.p}`, `shape=${st.dot?'dot':'auto'}`);
+  for (const [key,val] of Object.entries(st)){
+    if (['p','dot','text','busy','last','blk'].includes(key)) continue;
+    if (key==='f' || key==='a' || key==='wall') { if (val>=0) out.push(`${key==='f'?'facing':key==='a'?'attached':'wall'}=${DNAME[val]}`); continue; }
+    out.push(`${key==='d'?'delay':key}=${val}`);
+  }
+  if (k==='plate' || k==='daylight') out.push(`power=${st.p}`);
+  if (st.blk) out.push(`moving=${B[st.blk.id].name}`);
+  return out.join('\n');
+}
+function drawF3(hit){
+  const f = ((P.yaw % (Math.PI*2)) + Math.PI*2) % (Math.PI*2); const hd = horizFacing();
+  const L = lightAt(Math.floor(P.x), Math.floor(P.y), Math.floor(P.z));
+  const day = Math.floor(timeOfDay);
+  $('f3l').innerHTML = [`Glowwire (ชุดทดลอง)`, `${fps} fps · ${tps} tps${tickFrozen?' (หยุด)':''} · ความเร็ว ${tickRate}x`, `XYZ: ${P.x.toFixed(3)} / ${P.y.toFixed(3)} / ${P.z.toFixed(3)}`,
+    `Block: ${Math.floor(P.x)} ${Math.floor(P.y)} ${Math.floor(P.z)}`, `Facing: ${FACING_NAME[hd]} (${(f*180/Math.PI).toFixed(1)}°)`,
+    `Light: sky ${L[0]}, block ${L[1]}`, `Game time: ${gameTime} · Day time: ${day}`, `Entities: ${entities.length+1} · Sections dirty: ${secDirty.size}`, `Scheduled ticks: ${heap.length}`]
+    .map(s=>`<span>${s}</span>`).join('\n');
+  if (hit){ const st = getSt(hit.x,hit.y,hit.z); const id = getId(hit.x,hit.y,hit.z);
+    const extra = isCond[id] ? `\nconducts, holds power=${blockPower(hit.x,hit.y,hit.z,false)}` : '';
+    $('f3r').innerHTML = [`Targeted Block: ${hit.x}, ${hit.y}, ${hit.z}`, `glowwire:${B[id].name}`, ...(stateText(id, st)+extra).split('\n').filter(Boolean), `received=${received(hit.x,hit.y,hit.z)}`].map(s=>`<span>${s}</span>`).join('\n'); }
+  else $('f3r').innerHTML = '';
+}
+
+// ---------- commands ----------
+let tickFrozen = false, tickRate = 1, stepQueue = 0;
+function parseCoord(s, base){ if (s===undefined) return NaN; if (s.startsWith('~')) return base + (s.length>1 ? +s.slice(1) : 0); return +s; }
+function runCommand(line){
+  const a = line.trim().replace(/^\//,'').split(/\s+/); const c = a[0];
+  try {
+    if (c==='time'){
+      if (a[1]==='set'){ const m = {day:1000, noon:6000, sunset:12000, night:13000, midnight:18000, sunrise:23000}; const v = m[a[2]] ?? +a[2]; if (isNaN(v)) throw 'เวลาไม่ถูกต้อง'; timeOfDay = ((v%24000)+24000)%24000; msg('ตั้งเวลาเป็น ' + timeOfDay); }
+      else msg('เวลาในเกมตอนนี้ ' + Math.floor(timeOfDay));
+    } else if (c==='tick'){
+      if (a[1]==='freeze'){ tickFrozen = true; msg('หยุดเวลาวงจรแล้ว (P หรือ /tick unfreeze)'); }
+      else if (a[1]==='unfreeze'){ tickFrozen = false; msg('เวลาวงจรเดินต่อ'); }
+      else if (a[1]==='step'){ const n = +(a[2]||1); stepQueue += n; msg(`เดินหน้า ${n} tick`); }
+      else if (a[1]==='rate'){ const r = clamp(+a[2], 0.25, 4); if (isNaN(r)) throw 'ใส่ตัวเลข 0.25 ถึง 4'; tickRate = r; msg(`ความเร็ว ${r}x (${r*20} tps)`); }
+      else msg(`tick: ${tickFrozen?'หยุด':'เดิน'} · ${tickRate}x · game time ${gameTime}`);
+    } else if (c==='tp'){
+      const x = parseCoord(a[1],P.x), y = parseCoord(a[2],P.y), z = parseCoord(a[3],P.z); if ([x,y,z].some(isNaN)) throw 'ใช้ /tp x y z';
+      P.x = P.px = clamp(x,0.3,W-0.3); P.y = P.py = y; P.z = P.pz = clamp(z,0.3,W-0.3); P.vx = P.vy = P.vz = 0; msg(`ย้ายไป ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}`);
+    } else if (c==='fill'){
+      const v = a.slice(1,7).map((s,i)=>Math.floor(parseCoord(s, [P.x,P.y,P.z][i%3]))); const name = a[7]; const id = BI[name];
+      if (v.some(isNaN) || id===undefined) throw 'ใช้ /fill x1 y1 z1 x2 y2 z2 ชื่อบล็อก (เช่น stone, air, wool_red)';
+      const [x0,x1] = [Math.min(v[0],v[3]), Math.max(v[0],v[3])], [y0,y1] = [Math.min(v[1],v[4]), Math.max(v[1],v[4])], [z0,z1] = [Math.min(v[2],v[5]), Math.max(v[2],v[5])];
+      const n = (x1-x0+1)*(y1-y0+1)*(z1-z0+1); if (n > 32768) throw `ช่วงใหญ่เกิน (${n} บล็อก สูงสุด 32768)`;
+      const rec = [];
+      for (let y=y0;y<=y1;y++) for (let z=z0;z<=z1;z++) for (let x=x0;x<=x1;x++){ if (!inB(x,y,z)) continue; rec.push([IX(x,y,z), ids[IX(x,y,z)], getSt(x,y,z)]); setBlock(x,y,z,id,defaultState(id)); }
+      drain(); pushUndo(rec); msg(`เติม ${rec.length} บล็อก`);
+    } else if (c==='clear'){ hotbar.fill(null); storage.fill(null); drawHotbar(); msg('ล้างของในกระเป๋าแล้ว'); }
+    else if (c==='give'){ const k = a[1]; if (!ITEM_BY[k]) throw 'ไม่รู้จักไอเทม ' + k; hotbar[firstEmptyHotbar()] = k; drawHotbar(); msg('ได้รับ ' + itemName(k)); }
+    else if (c==='help' || c==='') msg('/time set day|night|เลข · /tick freeze|unfreeze|step n|rate x · /fill x y z x y z บล็อก · /tp x y z · /give ไอเทม · /clear');
+    else throw 'ไม่รู้จักคำสั่ง /' + c;
+  } catch (err){ msg(String(err)); }
+}
+const chatbar = $('chatbar');
+function openChat(prefix){ chatOpen = true; chatbar.value = prefix; chatbar.classList.remove('hidden'); document.exitPointerLock(); setTimeout(()=>{ chatbar.focus(); chatbar.setSelectionRange(prefix.length, prefix.length); }, 0); }
+chatbar.addEventListener('keydown', e=>{
+  e.stopPropagation();
+  if (e.key==='Enter'){ const v = chatbar.value; chatOpen = false; chatbar.classList.add('hidden'); if (v.trim()) { if (v.trim().startsWith('/')) runCommand(v); else msg('<คุณ> ' + v); } lock(); }
+  if (e.key==='Escape'){ chatOpen = false; chatbar.classList.add('hidden'); showMenu('m-main'); }
+});
+
+// ---------- signs ----------
+const signMeshes = new Map();
+let signEditIdx = -1;
+function openSign(i){ signOpen = true; signEditIdx = i; const st = states.get(i); const inp = $('signdlg').querySelectorAll('input'); inp.forEach((el,k)=>el.value = st.text[k] || ''); $('signdlg').classList.remove('hidden'); document.exitPointerLock(); setTimeout(()=>inp[0].focus(), 0); }
+function closeSign(){ const st = states.get(signEditIdx); if (st){ st.text = [...$('signdlg').querySelectorAll('input')].map(el=>el.value); updateSignMesh(signEditIdx); worldDirty = true; } signOpen = false; $('signdlg').classList.add('hidden'); lock(); }
+$('signok').onclick = closeSign;
+$('signdlg').addEventListener('keydown', e=>{ e.stopPropagation(); if (e.key==='Enter') closeSign(); });
+function removeSignMesh(i){ const m = signMeshes.get(i); if (m){ scene.remove(m); m.material.map.dispose(); signMeshes.delete(i); } }
+function updateSignMesh(i){
+  removeSignMesh(i); if (!B[ids[i]] || !B[ids[i]].sign) return; const st = states.get(i); if (!st || !st.text.some(t=>t)) return;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#1d140b'; g.font = '600 26px Sarabun, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  st.text.forEach((t,k)=>g.fillText(t, 128, 18 + k*31));
+  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.49), new THREE.MeshBasicMaterial({map:tex, transparent:true}));
+  const [x,y,z] = unIX(i);
+  if (st.wall >= 0){ const d = DIRS[st.wall]; m.position.set(x+0.5 - d[0]*0.36, y+0.5, z+0.5 - d[2]*0.36); m.rotation.y = YROT[opp(st.wall)] + Math.PI; }
+  else { m.rotation.y = -st.r*Math.PI/8 + Math.PI; m.position.set(x+0.5, y+13/16, z+0.5); const off = new THREE.Vector3(0,0,-1.01/16).applyAxisAngle(new THREE.Vector3(0,1,0), m.rotation.y); m.position.add(off); }
+  scene.add(m); signMeshes.set(i, m);
+}
+
+// ---------- power number overlay ----------
+const _pv = new THREE.Vector3();
+function drawPowerNumbers(){
+  ov.clearRect(0,0,ovCanvas.width,ovCanvas.height);
+  if (!settings.nums || hudHidden) return;
+  const cx = Math.floor(P.x), cy = Math.floor(P.y), cz = Math.floor(P.z); const R = 12;
+  ov.font = `bold ${Math.max(11, settings.gui*5)}px "Pixelify Sans", sans-serif`; ov.textAlign = 'center'; ov.textBaseline = 'middle';
+  for (let y=Math.max(0,cy-6); y<=Math.min(H-1,cy+8); y++) for (let z=Math.max(0,cz-R); z<=Math.min(W-1,cz+R); z++) for (let x=Math.max(0,cx-R); x<=Math.min(W-1,cx+R); x++){
+    const i = IX(x,y,z); const id = ids[i]; if (id===AIR) continue; const k = KIND[id]; let v = -1, yo = 0.2;
+    if (k==='dust') v = states.get(i).p; else if (k==='comparator') v = states.get(i).out; else if (k==='repeater') v = states.get(i).on ? 15 : 0;
+    else if (k==='plate' || k==='daylight') v = states.get(i).p;
+    else if (isCond[id] && y >= GROUND){ v = blockPower(x,y,z,false); yo = 1.15; if (v===0) continue; }
+    if (v < 0) continue;
+    _pv.set(x+0.5, y+yo, z+0.5).project(camera); if (_pv.z > 1 || _pv.z < -1) continue;
+    const sx = (_pv.x*0.5+0.5)*ovCanvas.width, sy = (-_pv.y*0.5+0.5)*ovCanvas.height;
+    ov.fillStyle = '#000'; ov.fillText(v, sx+2, sy+2); ov.fillStyle = v>0 ? '#ffd36a' : '#9a9a9a'; ov.fillText(v, sx, sy);
+  }
+}
+// ===== 70-main.js =====
+// ======================================================================
+// Interaction, Input, Save, Example worlds, Main loop
+// ======================================================================
+function lookVec(){ return new THREE.Vector3(-Math.sin(P.yaw)*Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw)*Math.cos(P.pitch)); }
+function horizFacing(){ const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); return Math.abs(fx) > Math.abs(fz) ? (fx>0?E:Wd) : (fz>0?S:Nn); }
+function look6(){ const v = lookVec(); if (Math.abs(v.y) > 0.78) return v.y > 0 ? UP : DOWN; return horizFacing(); }
+let eyeH = 1.62;
+function eyePos(){ return [P.x, P.y + eyeH, P.z]; }
+
+// ---------- picking ----------
+const _bv = new THREE.Vector3();
+function pickBoxes(x,y,z){
+  const id = getId(x,y,z); const d = B[id]; if (id===AIR || id===MOVING) return null;
+  if (d.shape==='cube') return [[0,0,0,1,1,1]];
+  if (KIND[id]==='dust') return [[0,0,0,1,1/16,1]];
+  const st = getSt(x,y,z) || defaultState(id); const out = [];
+  for (const b of d.model(st, x,y,z)){
+    let mn = [1e9,1e9,1e9], mx = [-1e9,-1e9,-1e9];
+    for (let k=0;k<8;k++){ _bv.set(k&1?b.b[0]:b.a[0], k&2?b.b[1]:b.a[1], k&4?b.b[2]:b.a[2]); if (b.m) _bv.applyMatrix4(b.m); mn = [Math.min(mn[0],_bv.x),Math.min(mn[1],_bv.y),Math.min(mn[2],_bv.z)]; mx = [Math.max(mx[0],_bv.x),Math.max(mx[1],_bv.y),Math.max(mx[2],_bv.z)]; }
+    out.push([...mn, ...mx]);
+  }
+  if (KIND[id]==='torch' || KIND[id]==='lever' || KIND[id]==='button'){ // one merged box is easier to hit
+    const u = out.reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.min(a[2],b[2]),Math.max(a[3],b[3]),Math.max(a[4],b[4]),Math.max(a[5],b[5])]); return [u.map(v=>clamp(v,0,1))];
+  }
+  return out;
+}
+function rayBox(o, d, b){
+  let tmin = -Infinity, tmax = Infinity, ax = -1, sg = 0;
+  for (let a=0;a<3;a++){
+    if (Math.abs(d[a]) < 1e-9){ if (o[a] < b[a] || o[a] > b[a+3]) return null; continue; }
+    let t1 = (b[a]-o[a])/d[a], t2 = (b[a+3]-o[a])/d[a], s = -1; if (t1 > t2){ [t1,t2] = [t2,t1]; s = 1; }
+    if (t1 > tmin){ tmin = t1; ax = a; sg = s; } if (t2 < tmax) tmax = t2;
+  }
+  if (tmax < tmin || tmin < 0) return null;
+  return {t:tmin, face: ax*2 + (sg>0?0:1)};
+}
+function raycast(maxD=6){
+  const o = eyePos(); const dv = lookVec(); const d = [dv.x, dv.y, dv.z];
+  const c = [Math.floor(o[0]), Math.floor(o[1]), Math.floor(o[2])];
+  const st = d.map(v=>v>0?1:-1); const tMax = d.map((v,i)=>Math.abs(v)<1e-9?Infinity:((v>0?c[i]+1-o[i]:o[i]-c[i])/Math.abs(v))); const tD = d.map(v=>Math.abs(v)<1e-9?Infinity:1/Math.abs(v));
+  for (let i=0;i<40;i++){
+    if (inB(c[0],c[1],c[2])){
+      const bs = pickBoxes(c[0],c[1],c[2]);
+      if (bs){ let best = null; for (const b of bs){ const h = rayBox(o, d, [c[0]+b[0],c[1]+b[1],c[2]+b[2],c[0]+b[3],c[1]+b[4],c[2]+b[5]]); if (h && h.t <= maxD && (!best || h.t < best.t)){ best = h; best.box = b; } }
+        if (best){ const hp = [o[0]+d[0]*best.t, o[1]+d[1]*best.t, o[2]+d[2]*best.t]; return {x:c[0], y:c[1], z:c[2], face:best.face, box:best.box, point:hp, hy: hp[1]-Math.floor(hp[1]+ (best.face===UP?-1e-6:best.face===DOWN?1e-6:0))}; } }
+    }
+    const a = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : (tMax[1] < tMax[2] ? 1 : 2);
+    if (tMax[a] > maxD) break; c[a] += st[a]; tMax[a] += tD[a];
+  }
+  return null;
+}
+
+// ---------- undo ----------
+const undoStack = [];
+function pushUndo(rec){ if (rec.length){ undoStack.push(rec); if (undoStack.length > 200) undoStack.shift(); } }
+function snap(x,y,z){ return [IX(x,y,z), ids[IX(x,y,z)], getSt(x,y,z) ? JSON.parse(JSON.stringify(getSt(x,y,z))) : null]; }
+function undo(){
+  const rec = undoStack.pop(); if (!rec){ msg('ไม่มีอะไรให้ย้อนแล้ว'); return; }
+  for (let k=rec.length-1;k>=0;k--){ const [i,id,st] = rec[k]; const [x,y,z] = unIX(i); setBlock(x,y,z,id,st ? {...st} : null); if (B[id].sign) updateSignMesh(i); else removeSignMesh(i); }
+  drain(); msg('ย้อนแล้ว');
+}
+
+// ---------- place / use / break ----------
+function playerIntersects(x,y,z,id,st){
+  const c = B[id].collide; if (c==='none') return false;
+  const bs = c==='full' ? [[0,0,0,1,1,1]] : (c(st||{})==='full' ? [[0,0,0,1,1,1]] : c(st||{}));
+  return bs.some(b => P.x+P.hw > x+b[0] && P.x-P.hw < x+b[3] && P.y+P.h > y+b[1] && P.y < y+b[4] && P.z+P.hw > z+b[2] && P.z-P.hw < z+b[5]);
+}
+function place(hit, key){
+  if (!key) return false;
+  if (key==='igniter_item'){ if (KIND[getId(hit.x,hit.y,hit.z)]==='tnt'){ pushUndo([snap(hit.x,hit.y,hit.z)]); setBlock(hit.x,hit.y,hit.z,AIR,null); primeTNT(hit.x,hit.y,hit.z,80); drain(); return true; } return false; }
+  const id = BI[key]; const def = B[id];
+  // slab onto slab of the same kind -> full block
+  if (def.slabOf){
+    const hid = getId(hit.x,hit.y,hit.z), hst = getSt(hit.x,hit.y,hit.z);
+    if (hid===id && ((hit.face===UP && !hst.top) || (hit.face===DOWN && hst.top))){ pushUndo([snap(hit.x,hit.y,hit.z)]); setBlock(hit.x,hit.y,hit.z,BI[def.slabOf],null); sfxPlace(id); drain(); return true; }
+  }
+  const n = DIRS[hit.face]; const x = hit.x+n[0], y = hit.y+n[1], z = hit.z+n[2];
+  if (!inB(x,y,z)) return false;
+  const cur = getId(x,y,z);
+  if (cur !== AIR){
+    if (def.slabOf && cur===id){ const cs = getSt(x,y,z); const wantTop = hit.face===DOWN || (hit.face!==UP && hit.hy>0.5); if (cs.top !== wantTop){ pushUndo([snap(x,y,z)]); setBlock(x,y,z,BI[def.slabOf],null); sfxPlace(id); drain(); return true; } }
+    return false;
+  }
+  const ctx = {face:hit.face, hf:horizFacing(), look6:look6(), yaw:P.yaw, hy:hit.hy};
+  let st = defaultState(id);
+  if (def.place){ const r = def.place(ctx); if (r === null) return false; st = Object.assign(st || {}, r); }
+  if (def.door){
+    if (!inB(x,y+1,z) || getId(x,y+1,z)!==AIR) return false;
+    st.f = ctx.hf; st.top = false;
+    if (!supported(x,y,z,id,st) || playerIntersects(x,y,z,id,st) || playerIntersects(x,y+1,z,id,{...st, top:true})) return false;
+    pushUndo([snap(x,y,z), snap(x,y+1,z)]);
+    setBlock(x,y,z,id,st); setBlock(x,y+1,z,id,{...st, top:true}); sfxPlace(id); drain(); return true;
+  }
+  if (!supported(x,y,z,id,st || {})) return false;
+  if (playerIntersects(x,y,z,id,st)) return false;
+  pushUndo([snap(x,y,z)]);
+  setBlock(x,y,z,id,st); sfxPlace(id); drain();
+  if (def.sign) openSign(IX(x,y,z));
+  return true;
+}
+function use(hit){
+  const {x,y,z} = hit; const id = getId(x,y,z); const st = getSt(x,y,z); const d = B[id]; const k = KIND[id];
+  if (k==='lever'){ setBlock(x,y,z,id,{...st, on:!st.on}); sfx('lever',x,y,z,!st.on); drain(); return true; }
+  if (k==='button'){ if (!st.on){ setBlock(x,y,z,id,{...st, on:true}); scheduleTick(x,y,z,d.pressLen); sfx('click_on',x,y,z); drain(); } return true; }
+  if (k==='repeater'){ setBlock(x,y,z,id,{...st, d: st.d%4+1}); sfx('click_on',x,y,z); drain(); return true; }
+  if (k==='comparator'){ setBlock(x,y,z,id,{...st, sub:!st.sub}); sfx('click_on',x,y,z); drain(); return true; }
+  if (k==='note'){ const nn = (st.n+1)%25; states.set(IX(x,y,z), {...st, n:nn}); notifyObservers(x,y,z); playNoteBlock(x,y,z,nn); worldDirty = true; msg(`โน้ต ${NOTE_NAMES[nn%12]} (${nn}) · ${INSTR_TH[instrumentFor(getId(x,y-1,z))]}`); drain(); return true; }
+  if (k==='daylight'){ setBlock(x,y,z,id,{...st, inv:!st.inv}); drain(); return true; }
+  if ((k==='door') && !d.iron){ const by = st.top ? y-1 : y; const lo = getSt(x,by,z), up = getSt(x,by+1,z); if (lo && up){ setBlock(x,by,z,id,{...lo, open:!lo.open}); setBlock(x,by+1,z,id,{...up, open:!lo.open}); sfx('door',x,y,z,!lo.open); drain(); } return true; }
+  if ((k==='trap' && !d.iron) || k==='gate'){ setBlock(x,y,z,id,{...st, open:!st.open}); sfx('door',x,y,z,!st.open); drain(); return true; }
+  if (k==='bell'){ ringBell(x,y,z); return true; }
+  if (k==='dust'){ const c = dustConn(x,y,z); if (!HORIZ.some(dd=>c[dd]>0)){ setBlock(x,y,z,id,{...st, dot:!st.dot}); drain(); return true; } return false; }
+  if (d.sign){ openSign(IX(x,y,z)); return true; }
+  return false;
+}
+function breakAt(hit){
+  const {x,y,z} = hit; const id = getId(x,y,z); if (id===AIR) return;
+  if (y===0 && id===BI.bedrock) return;
+  const st = getSt(x,y,z); const rec = [snap(x,y,z)];
+  if (B[id].door) rec.push(snap(x, st.top ? y-1 : y+1, z));
+  if (B[id].piston && st.ext){ const f = DIRS[st.f]; rec.push(snap(x+f[0],y+f[1],z+f[2])); }
+  if (id===HEAD){ const f = DIRS[opp(st.f)]; rec.push(snap(x+f[0],y+f[1],z+f[2])); }
+  for (let d=0; d<6; d++){ const nx=x+DIRS[d][0], ny=y+DIRS[d][1], nz=z+DIRS[d][2]; if (inB(nx,ny,nz) && B[getId(nx,ny,nz)].needs) rec.push(snap(nx,ny,nz)); }
+  breakBlock(x,y,z,true); drain(); pushUndo(rec);
+}
+function pickBlock(hit){
+  let id = getId(hit.x,hit.y,hit.z); const st = getSt(hit.x,hit.y,hit.z);
+  if (id===HEAD) id = st.sticky ? BI.sticky_piston : BI.piston;
+  const key = B[id].name; if (!ITEM_BY[key]) return;
+  const i = hotbar.indexOf(key); if (i >= 0) selectSlot(i); else { hotbar[sel] = key; selectSlot(sel); }
+}
+
+// ---------- input ----------
+let mouseL = false, mouseR = false, actCool = 0, lastSpace = 0, lastW = 0;
+canvas.addEventListener('click', ()=>{ if (!locked && !invOpen && !chatOpen && !signOpen) lock(); });
+document.addEventListener('mousemove', e=>{ if (!locked) return; const s = 0.0022 * settings.sens/100; P.yaw -= e.movementX*s; P.pitch = clamp(P.pitch - e.movementY*s, -1.57, 1.57); });
+document.addEventListener('mousedown', e=>{
+  if (!locked) return; audio();
+  if (e.button===0){ mouseL = true; actCool = 0; }
+  else if (e.button===2){ mouseR = true; actCool = 0; }
+  else if (e.button===1){ e.preventDefault(); const h = raycast(); if (h) pickBlock(h); }
+});
+document.addEventListener('mouseup', e=>{ if (e.button===0) mouseL = false; if (e.button===2) mouseR = false; });
+document.addEventListener('contextmenu', e=>e.preventDefault());
+document.addEventListener('wheel', e=>{ if (locked) selectSlot(sel + (e.deltaY > 0 ? 1 : -1)); }, {passive:true});
+document.addEventListener('keydown', e=>{
+  if (chatOpen || signOpen) return;
+  if (invOpen){
+    if (e.target === $('search') && e.code !== 'Escape') return;
+    if (e.code==='KeyE'){ e.preventDefault(); closeInv(true); } else if (e.code==='Escape'){ closeInv(false); }
+    return;
+  }
+  if (!locked) return;
+  const c = e.code;
+  if (['Space','F1','F3','F5','Slash','Tab'].includes(c) || (e.ctrlKey && c==='KeyZ')) e.preventDefault();
+  if (c==='Space' && !e.repeat){ const now = performance.now(); if (now - lastSpace < 300){ P.fly = !P.fly; P.vy = 0; lastSpace = 0; } else lastSpace = now; }
+  if (c==='KeyW' && !e.repeat){ const now = performance.now(); if (now - lastW < 300) P.sprint = true; lastW = now; }
+  if (c==='ControlLeft' || c==='ControlRight') P.sprint = true;
+  if (c.startsWith('Digit')){ const n = +c.slice(5); if (n>=1 && n<=9) selectSlot(n-1); }
+  if (c==='KeyE'){ openInv(); return; }
+  if (c==='KeyT'){ e.preventDefault(); openChat(''); return; }
+  if (c==='Slash'){ openChat('/'); return; }
+  if (c==='F1'){ hudHidden = !hudHidden; updateHudVis(); }
+  if (c==='F3'){ showF3 = !showF3; updateHudVis(); }
+  if (c==='F5'){ camMode = (camMode+1)%3; updateHudVis(); }
+  if (c==='KeyG'){ settings.nums = !settings.nums; applySettings(); msg('ตัวเลขระดับไฟ: ' + (settings.nums ? 'เปิด' : 'ปิด')); }
+  if (c==='KeyP'){ tickFrozen = !tickFrozen; msg(tickFrozen ? 'หยุดเวลาวงจร (N = เดินทีละ tick)' : 'เวลาวงจรเดินต่อ'); }
+  if (c==='KeyN' && tickFrozen) stepQueue++;
+  if (c==='KeyQ' && hotbar[sel]){ const o = eyePos(), v = lookVec(); dropItem(hotbar[sel], o[0]+v.x*0.6, o[1]-0.3+v.y*0.6, o[2]+v.z*0.6, v.x*6, v.y*6+2, v.z*6); }
+  if (e.ctrlKey && c==='KeyZ'){ undo(); return; }
+  keys.add(c);
+});
+document.addEventListener('keyup', e=>{ keys.delete(e.code); if (e.code==='KeyW') P.sprint = false; });
+function readInput(){
+  input.fw = (keys.has('KeyW')?1:0) - (keys.has('KeyS')?1:0);
+  input.st = (keys.has('KeyD')?1:0) - (keys.has('KeyA')?1:0);
+  input.jump = keys.has('Space');
+}
+
+// ---------- save / load ----------
+const SAVE_KEY = 'glowwire.world.v2';
+function serialize(){
+  for (const job of movingJobs){ for (const c of job.cells){ if (ids[c]===MOVING){ const b = states.get(c).blk; ids[c] = b.id; if (b.st) states.set(c, b.st); else states.delete(c); } } }
+  movingJobs.length = 0;
+  const blocks = [];
+  for (let y=0;y<H;y++) for (let z=0;z<W;z++) for (let x=0;x<W;x++){
+    const i = IX(x,y,z); const id = ids[i]; const base = baseId(y);
+    if (id === base && !states.has(i)) continue;
+    const st = states.get(i); blocks.push(st ? [i, B[id].name, st] : [i, B[id].name]);
+  }
+  const sched = heap.map(e=>[e.t-gameTime, e.p, e.i]);
+  return {game:'glowwire', v:2, blocks, sched, gameTime, timeOfDay, player:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,fly:P.fly}, hotbar, storage};
+}
+function baseId(y){ return y===0 ? BI.bedrock : y<3 ? BI.dirt : y===3 ? BI.grass_block : AIR; }
+function saveWorld(show){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); worldDirty = false; if (show) msg('บันทึกโลกแล้ว'); } catch(e){ msg('บันทึกไม่ได้: พื้นที่ในเบราว์เซอร์เต็มหรือถูกปิดไว้'); } }
+function loadWorld(){ try { const j = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!j) return false; applySave(j); return true; } catch(e){ return false; } }
+function exportWorld(){ const blob = new Blob([JSON.stringify(serialize())], {type:'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'glowwire-world.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000); msg('ส่งออกไฟล์ glowwire-world.json แล้ว'); }
+function clearRuntime(){
+  heap.length = 0; schedSet.clear(); blockEvents.length = 0; movingJobs.length = 0; torchHist.clear(); activePlates.clear(); dustDirty.clear(); updQ.length = 0; updHead = 0;
+  for (const e of entities) scene.remove(e.mesh); entities.length = 0;
+  for (const v of [...movingVisuals]) removeMoveVisual(v);
+  for (const i of [...signMeshes.keys()]) removeSignMesh(i);
+  undoStack.length = 0;
+}
+function fillBase(){ ids.fill(AIR); states.clear(); for (let y=0;y<GROUND;y++){ const b = baseId(y); for (let z=0;z<W;z++) for (let x=0;x<W;x++) ids[IX(x,y,z)] = b; } }
+function finishLoad(){ relightAll(); for (let i=0;i<NSX*NSX*NSY;i++) secDirty.add(i); for (const [i,st] of states) if (B[ids[i]].sign) updateSignMesh(i); worldDirty = true; }
+function applySave(j){
+  if (!j || j.game!=='glowwire' || !Array.isArray(j.blocks)) throw new Error('bad save');
+  clearRuntime(); fillBase();
+  for (const b of j.blocks){ const id = BI[b[1]]; if (id===undefined) continue; ids[b[0]] = id; if (b[2]) states.set(b[0], b[2]); }
+  gameTime = j.gameTime || 0; timeOfDay = j.timeOfDay ?? 1000;
+  for (const [dt,p,i] of (j.sched||[])) { if (!schedSet.has(i)){ schedSet.add(i); hpush({t:gameTime+dt, p, s:schedSeq++, i, id:ids[i]}); } }
+  if (j.player) Object.assign(P, j.player, {px:j.player.x, py:j.player.y, pz:j.player.z, vx:0, vy:0, vz:0});
+  if (Array.isArray(j.hotbar)) j.hotbar.forEach((k,i)=>hotbar[i] = ITEM_BY[k] ? k : null);
+  if (Array.isArray(j.storage)) j.storage.forEach((k,i)=>storage[i] = ITEM_BY[k] ? k : null);
+  finishLoad(); drawHotbar();
+}
+function newWorld(){ clearRuntime(); fillBase(); gameTime = 0; timeOfDay = 1000; Object.assign(P, {x:64.5, y:GROUND, z:60.5, px:64.5, py:GROUND, pz:60.5, vx:0, vy:0, vz:0, yaw:0, pitch:-0.2, fly:false}); finishLoad(); }
+setInterval(()=>{ if (worldDirty) saveWorld(false); }, 30000);
+addEventListener('beforeunload', ()=>{ if (worldDirty) saveWorld(false); });
+
+// ---------- example worlds ----------
+const G = GROUND;
+function W_(x,y,z,name,st){ const id = BI[name]; ids[IX(x,y,z)] = id; const s = Object.assign(defaultState(id) || {}, st || {}); if (Object.keys(s).length) states.set(IX(x,y,z), s); else states.delete(IX(x,y,z)); }
+function sign(x,y,z,lines,r=8){ W_(x,y,z,'sign',{r, wall:-1, text:[...lines, '', '', ''].slice(0,4)}); }
+function settleAll(){
+  finishLoad();
+  for (const [i] of states){ const [x,y,z] = unIX(i); enqueue(x,y,z); if (KIND[ids[i]]==='dust') dustDirty.add(i); }
+  drain();
+}
+const DEMOS = {
+  showroom: {th:'ห้องโชว์วงจร', build(){
+    // 1. lever -> 15 dust -> lamp lit; 16 dust -> lamp stays dark
+    let z = 40;
+    W_(30,G,z,'stone'); W_(30,G+1,z,'lever',{a:DOWN, f:E});
+    for (let i=0;i<15;i++) W_(31+i,G,z,'dust'); W_(46,G,z,'lamp');
+    W_(30,G,z+3,'stone'); W_(30,G+1,z+3,'lever',{a:DOWN, f:E});
+    for (let i=0;i<16;i++) W_(31+i,G,z+3,'dust'); W_(47,G,z+3,'lamp');
+    sign(29,G,z+1,['คันโยก -> ฝุ่น 15','โคมติด']); sign(29,G,z+4,['ฝุ่น 16 ช่อง','โคมไม่ติด']);
+    // 2. torch + repeater clock with lamp
+    const cx = 52, cz = 40;
+    W_(cx,G,cz,'stone'); W_(cx+1,G,cz,'torch',{a:Wd, lit:true}); W_(cx+1,G,cz-1,'lamp');
+    for (const [x,zz] of [[cx+2,cz],[cx+2,cz+1],[cx+2,cz+2],[cx+1,cz+2],[cx,cz+2],[cx-1,cz+2],[cx-2,cz+2],[cx-2,cz+1],[cx-2,cz]]) W_(x,G,zz,'dust');
+    W_(cx-1,G,cz,'repeater',{f:E, d:4});
+    sign(cx,G,cz+4,['นาฬิกา','คบ + ตัวทวน']);
+    // 3. observer clock: two observers facing each other + lamp
+    W_(60,G,40,'observer',{f:E}); W_(61,G,40,'observer',{f:Wd}); W_(59,G,40,'lamp'); W_(62,G,40,'lamp');
+    sign(60,G,42,['นาฬิกาตัวสังเกต','2 ตัวหันหน้าชนกัน']);
+    // 4. copper bulb T flip-flop: button -> bulb, comparator reads it -> lamp
+    W_(66,G,40,'stone'); W_(66,G+1,40,'stone_button',{a:DOWN, f:E}); W_(67,G,40,'dust'); W_(68,G,40,'copper_bulb'); W_(69,G,40,'comparator',{f:E}); W_(70,G,40,'dust'); W_(71,G,40,'lamp');
+    sign(67,G,42,['T flip-flop','กดปุ่ม = สลับ']);
+    // 5. comparator subtract: rear 15, side 5 -> 10
+    W_(76,G,40,'sig_block'); W_(77,G,40,'comparator',{f:E, sub:true}); for (let i=0;i<4;i++) W_(78+i,G,40,'dust');
+    W_(77,G,41,'dust'); for (let i=0;i<10;i++) W_(77,G,42+i,'dust'); W_(77,G,52,'sig_block');
+    sign(75,G,42,['ตัวเปรียบเทียบ','โหมดลบ 15-5=10']);
+    // 6. torch burnout: torch feeding itself
+    W_(84,G,40,'stone'); W_(85,G,40,'torch',{a:Wd, lit:true}); W_(85,G+1,40,'stone'); W_(84,G+1,40,'dust');
+    sign(84,G,43,['คบป้อนกลับตัวเอง','จะไหม้']);
+    // 7. 2x2 sticky piston door, lever on the left
+    const dx = 92, dz = 40;
+    for (const y of [G, G+1]){ W_(dx-2,y,dz,'sticky_piston',{f:E}); W_(dx-1,y,dz,'stone_bricks'); W_(dx+3,y,dz,'sticky_piston',{f:Wd}); W_(dx+2,y,dz,'stone_bricks'); }
+    for (let x=dx-3; x<=dx+3; x++){ W_(x,G+2,dz,'stone_bricks'); if (x>dx-3) W_(x,G+3,dz,'dust'); }
+    W_(dx-3,G+3,dz,'lever',{a:DOWN, f:E}); for (const y of [G,G+1]) { W_(dx-3,y,dz,'stone_bricks'); W_(dx+4,y,dz,'stone_bricks'); } W_(dx+4,G+2,dz,'stone_bricks');
+    sign(dx,G,dz+2,['ประตูลูกสูบ 2x2','โยกคันโยกด้านบน']);
+    // 8. note block melody: button -> repeaters -> note blocks
+    const mz = 50; const tune = [6,8,10,11,13,11,10,8,6]; const under = ['gold_block','gold_block','planks_oak','gold_block','iron_block','gold_block','planks_oak','gold_block','stone'];
+    W_(30,G,mz,'stone'); W_(30,G+1,mz,'stone_button',{a:DOWN, f:E}); W_(31,G,mz,'dust');
+    for (let i=0;i<tune.length;i++){ W_(32+i*2,G,mz,'repeater',{f:E, d:2}); W_(33+i*2,G,mz,'note_block',{n:tune[i]}); W_(33+i*2,G-1,mz,under[i]); }
+    sign(29,G,mz+2,['เพลงจากกล่องดนตรี','กดปุ่ม']);
+    // 9. slime flying machine (moves +x when the lever block is broken/placed? starts by observer)
+    buildFlyer(40, G+5, 52);
+    sign(41,G,54,['เครื่องบินเมือก','ทุบกระจกด้านหน้า','แล้วมันจะบินไป +X']);
+    // 10. TNT field
+    for (let x=0;x<3;x++) for (let zz=0;zz<3;zz++) W_(80+x,G,56+zz,'tnt');
+    W_(79,G,57,'stone'); W_(79,G+1,57,'stone_button',{a:DOWN, f:E}); W_(78,G,57,'stone');
+    sign(77,G,59,['ทดสอบ TNT','กดปุ่ม แล้วถอยไกลๆ']);
+    // 11. lamps for the night
+    for (let i=0;i<5;i++){ W_(40+i*3,G,62,'lamp',{on:true}); W_(40+i*3,G-1,62,'sig_block'); }
+    W_(55,G,62,'glowstone'); W_(57,G,62,'sea_lantern');
+    sign(39,G,64,['โคมไฟตอนกลางคืน','ลอง /time set night']);
+    // 12. daylight sensor -> lamp (inverted: lamp on at night)
+    W_(62,G,62,'daylight',{inv:true}); W_(63,G,62,'dust'); W_(64,G,62,'lamp');
+    // 13. doors, trapdoor, gate, bell with plates
+    W_(70,G,62,'stone_plate'); W_(70,G,63,'iron_door',{f:S}); W_(70,G+1,63,'iron_door',{f:S, top:true});
+    W_(73,G,62,'oak_plate'); W_(73,G,63,'bell',{f:S});
+    W_(76,G,62,'light_plate'); W_(77,G,62,'dust'); W_(78,G,62,'lamp');
+    sign(70,G,60,['แผ่นเหยียบ','ประตูเหล็ก / ระฆัง / โคม']);
+    Object.assign(P, {x:56.5, y:G, z:32.5, px:56.5, py:G, pz:32.5, yaw:Math.PI, pitch:-0.25});
+  }, after(){ scheduleTick(60,G,40,2); }},
+  flat: {th:'โลกแบนว่างๆ', build(){ Object.assign(P, {x:64.5, y:G, z:64.5, px:64.5, py:G, pz:64.5, yaw:0, pitch:-0.2}); }},
+};
+// slime flying machine heading +x (layout found by simulating every 6-block arrangement in this engine)
+//   y+1: observer(face up) | slime | observer(face east)
+//   y  : piston(east)      | slime | sticky piston(west)
+// breaking the glass in front of the east observer starts it
+function buildFlyer(x,y,z){
+  W_(x,y,z,'piston',{f:E}); W_(x+1,y,z,'slime'); W_(x+2,y,z,'sticky_piston',{f:Wd});
+  W_(x,y+1,z,'observer',{f:UP}); W_(x+1,y+1,z,'slime'); W_(x+2,y+1,z,'observer',{f:E});
+  W_(x+3,y+1,z,'glass');
+}
+function loadDemo(key){ clearRuntime(); fillBase(); gameTime = 0; timeOfDay = 1000; DEMOS[key].build(); settleAll(); if (DEMOS[key].after){ DEMOS[key].after(); drain(); } saveWorld(false); msg('โหลด "' + DEMOS[key].th + '" แล้ว'); }
+$('worldlist').innerHTML = Object.entries(DEMOS).map(([k,d])=>`<button class="mcb" data-world="${k}">${d.th}</button>`).join('');
+$('worldlist').addEventListener('click', e=>{ const b = e.target.closest('[data-world]'); if (!b) return; if (confirm('โหลด "' + DEMOS[b.dataset.world].th + '"? โลกตอนนี้จะถูกแทนที่')){ loadDemo(b.dataset.world); lock(); } });
+
+// ---------- sky + time ----------
+const _c1 = new THREE.Color(), _c2 = new THREE.Color();
+function updateSky(){
+  const ang = (timeOfDay/24000)*Math.PI*2; const sh = Math.sin(ang);
+  const day = clamp((sh + 0.12) / 0.4, 0, 1); const dd = day*day*(3-2*day);
+  UNI.uDay.value = 0.16 + 0.84*dd;
+  UNI.uSkyTint.value.set(lerp(0.55,1,dd), lerp(0.62,1,dd), lerp(0.95,1,dd));
+  const top = _c1.setRGB(lerp(0.02,0.36,dd), lerp(0.03,0.60,dd), lerp(0.08,1.0,dd));
+  const hor = _c2.setRGB(lerp(0.05,0.66,dd), lerp(0.06,0.82,dd), lerp(0.12,1.0,dd));
+  const sunset = Math.max(0, 1 - Math.abs(sh)/0.28) * (Math.cos(ang) > -2 ? 1 : 0);
+  skyMat.uniforms.top.value.copy(top); skyMat.uniforms.hor.value.copy(hor).lerp(new THREE.Color(1.0,0.55,0.3), sunset*0.55);
+  skyMat.uniforms.glow.value.setRGB(1.0*sunset, 0.45*sunset, 0.15*sunset);
+  const sd = new THREE.Vector3(Math.cos(ang), Math.sin(ang), 0.18).normalize(); skyMat.uniforms.sunDir.value.copy(sd);
+  UNI.uFog.value.copy(skyMat.uniforms.hor.value);
+  sunMesh.position.copy(sd).multiplyScalar(300); sunMesh.lookAt(0,0,0);
+  moonMesh.position.copy(sd).multiplyScalar(-300); moonMesh.lookAt(0,0,0);
+  stars.material.opacity = clamp(1 - dd*1.6, 0, 1);
+  const cl = lerp(0.12, 1, dd); cloudMat.color.setRGB(cl, cl, cl*1.02);
+}
+
+// ---------- ambient particles from circuits ----------
+let nearDust = [], nearTorch = [], scanT = 0;
+function scanNear(){
+  nearDust = []; nearTorch = [];
+  const cx = Math.floor(P.x), cz = Math.floor(P.z), R = 24;
+  for (const [i,st] of states){ const id = ids[i]; const k = KIND[id]; if (k!=='dust' && k!=='torch' && k!=='repeater') continue; const [x,y,z] = unIX(i); if (Math.abs(x-cx)>R || Math.abs(z-cz)>R) continue;
+    if (k==='dust' && st.p>0) nearDust.push([x,y,z,st.p]); else if (k==='torch' && st.lit) nearTorch.push([x,y,z,st.a]); }
+}
+function ambientParticles(dt){
+  if ((scanT -= dt) <= 0){ scanNear(); scanT = 0.3; }
+  let n = nearDust.length*dt*0.9;
+  while (n > 0 && nearDust.length){ if (Math.random() > n) break; n -= 1; const d = nearDust[Math.floor(Math.random()*nearDust.length)];
+    const c = DUST_COL[d[3]]; spawnP(d[0]+0.25+Math.random()*0.5, d[1]+0.08, d[2]+0.25+Math.random()*0.5, (Math.random()-0.5)*0.15, 0.25+Math.random()*0.3, (Math.random()-0.5)*0.15, [c[0]*1.3,c[1]*1.3,c[2]*1.3], 0.05, 0.6+Math.random()*0.5, 0, 0.9); }
+  let m = nearTorch.length*dt*0.8;
+  while (m > 0 && nearTorch.length){ if (Math.random() > m) break; m -= 1; const t = nearTorch[Math.floor(Math.random()*nearTorch.length)];
+    let px = t[0]+0.5, pz = t[2]+0.5, py = t[1]+0.75; if (t[3]!==DOWN){ px -= DIRS[t[3]][0]*0.1; pz -= DIRS[t[3]][2]*0.1; py = t[1]+0.85; }
+    spawnP(px, py, pz, (Math.random()-0.5)*0.1, 0.5, (Math.random()-0.5)*0.1, [0.32,0.32,0.32], 0.07, 1.0, -0.2);
+    spawnP(px, py, pz, (Math.random()-0.5)*0.1, 0.3, (Math.random()-0.5)*0.1, [1,0.25,0.1], 0.04, 0.4, 0, 1); }
+}
+
+// ---------- main loop ----------
+let accT = 0, accP = 0, lastF = performance.now(), fpsN = 0, fpsT = 0, tpsT = 0, ready = false;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dtMs = Math.min(250, now - lastF); lastF = now; const dt = dtMs/1000;
+  if (!ready) return;
+  // circuit ticks (can be frozen / sped up)
+  if (!tickFrozen){ accT += dtMs * tickRate; let n = 0; while (accT >= TICK && n < 12){ gameTick(); accT -= TICK; n++; } if (n >= 12) accT = 0; }
+  while (stepQueue > 0){ gameTick(); stepQueue--; }
+  // player ticks (always 20 TPS)
+  accP += dtMs; let pn = 0;
+  while (accP >= TICK && pn < 5){
+    readInput(); if (locked) tickPlayer(); else { P.px = P.x; P.py = P.y; P.pz = P.z; }
+    if (locked){ actCool--; const h = raycast();
+      if (h && actCool <= 0){ if (mouseL){ breakAt(h); actCool = 5; } else if (mouseR){ const sneak = P.sneak; if (sneak || !use(h)) place(h, hotbar[sel]); actCool = 4; const k = KIND[getId(h.x,h.y,h.z)]; if (!sneak && ['lever','button','repeater','comparator','note','door','trap','gate','daylight','dust'].includes(k)) mouseR = false; } } }
+    accP -= TICK; pn++;
+  }
+  if (pn >= 5) accP = 0;
+  const a = accP / TICK, ae = tickFrozen ? 0 : clamp(accT / TICK, 0, 1);
+  eyeH = lerp(eyeH, P.sneak && !P.fly ? 1.27 : 1.62, 0.3);
+  const ex = lerp(P.px, P.x, a), ey = lerp(P.py, P.y, a) + eyeH, ez = lerp(P.pz, P.z, a);
+  // camera
+  const lv = lookVec();
+  if (camMode===0){ camera.position.set(ex, ey, ez); camera.rotation.set(P.pitch, P.yaw, 0); }
+  else { const back = camMode===1 ? -1 : 1; camera.position.set(ex + lv.x*4*back, ey + lv.y*4*back, ez + lv.z*4*back); camera.lookAt(ex, ey, ez); }
+  playerModel.visible = camMode !== 0;
+  if (playerModel.visible){ playerModel.position.set(ex, ey-eyeH, ez); playerModel.rotation.y = P.yaw; const sw = Math.sin(P.walkDist*4)*0.7*Math.min(1, Math.hypot(P.vx,P.vz)/4); const pp = playerModel.userData.parts; pp.armL.rotation.x = sw; pp.armR.rotation.x = -sw; pp.legL.rotation.x = -sw; pp.legR.rotation.x = sw; pp.head.rotation.x = -P.pitch*0.5; }
+  // world updates
+  processLight(); rebuildSections(7);
+  updateSky(); skyMesh.position.copy(camera.position); celestial.position.copy(camera.position);
+  const span = clouds.userData.span; clouds.position.x = ((now*0.0016) % span) - span/2 + 64; clouds.position.z = -span/2 + 64;
+  for (const e of entities){ e.mesh.position.set(lerp(e.px,e.x,ae), lerp(e.py,e.y,ae), lerp(e.pz,e.z,ae)); if (e.type==='tnt') e.flash.visible = Math.floor(e.fuse/4)%2===0; if (e.type==='item') e.mesh.position.y += 0.15 + Math.sin(now/400)*0.05; }
+  for (const v of movingVisuals){ const t = clamp((gameTime - v.t0 + ae)/2, 0, 1); v.mesh.position.set(v.x + v.md[0]*t, v.y + v.md[1]*t, v.z + v.md[2]*t); }
+  ambientParticles(dt); updateParticles(dt);
+  // target outline
+  const hit = locked ? raycast() : null;
+  if (hit && !hudHidden){ const b = hit.box; outline.visible = true; outline.position.set(hit.x+(b[0]+b[3])/2, hit.y+(b[1]+b[4])/2, hit.z+(b[2]+b[5])/2); outline.scale.set(b[3]-b[0]+0.004, Math.max(b[4]-b[1],0.01)+0.004, b[5]-b[2]+0.004); }
+  else outline.visible = false;
+  renderFrame(settings.bloom);
+  drawPowerNumbers();
+  fpsN++; fpsT += dt; tpsT += dt; if (fpsT >= 0.5){ fps = Math.round(fpsN/fpsT); fpsN = 0; fpsT = 0; } if (tpsT >= 1){ tps = tpsCount; tpsCount = 0; tpsT = 0; }
+  if (showF3) drawF3(hit);
+  $('tickinfo').textContent = tickFrozen ? 'วงจรหยุด · N = เดิน 1 tick' : (tickRate !== 1 ? `วงจร ${tickRate}x` : '');
+  if (updOverflow){ updOverflow = false; msg('มีการอัปเดตวนไม่รู้จบ เกมตัดรอบนี้ทิ้งเพื่อไม่ให้ค้าง'); }
+}
+
+// ---------- start ----------
+function init(){
+  renderIcons(); applySettings(); onResize();
+  if (!loadWorld()) loadDemo('showroom');
+  selectSlot(0, false); drawHotbar(); updateHudVis();
+  $('loading').classList.add('hidden'); ready = true;
+  if ('ontouchstart' in window && !matchMedia('(pointer:fine)').matches) msg('เกมนี้ต้องใช้เมาส์และคีย์บอร์ด');
+}
+document.fonts.ready.then(()=>{ init(); requestAnimationFrame(frame); });
+window.__gw = {get locked(){return locked;}, set locked(v){locked=v;}, get tickFrozen(){return tickFrozen;}, set tickFrozen(v){tickFrozen=v;}, B, BI, getId, getSt, setBlock, drain, gameTick, P, raycast, place, use, breakAt, loadDemo, newWorld, runCommand, received, blockPower, states, ids, IX, get gameTime(){return gameTime;}, get timeOfDay(){return timeOfDay;}, set timeOfDay(v){timeOfDay=v;}, entities, settings, keys, tickPlayer, input, readInput, skyL, blkL, scheduleTick, hotbar, openInv, drawInv, W_, settleAll, clearRuntime, fillBase, finishLoad, resolvePush, secDirty, rebuildSections, renderFrame};
+</script>
+<script>
+window.addEventListener('error', e => {
+  const el = document.getElementById('err');
+  el.textContent = 'เกิดข้อผิดพลาด: ' + e.message + (e.lineno ? ' (บรรทัด ' + e.lineno + ')' : '');
+  el.classList.remove('hidden');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<script>
+window.addEventListener('error', e => {
+  const el = document.getElementById('err');
+  el.textContent = 'เกิดข้อผิดพลาด: ' + e.message + (e.lineno ? ' (บรรทัด ' + e.lineno + ')' : '');
+  el.classList.remove('hidden');
+});
+</script>
+</body>
+</html>
