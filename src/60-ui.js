@@ -64,7 +64,7 @@ let tab = 'redstone', scrollRow = 0, searchText = '';
 const tabsEl = $('tabs'), tabBody = $('tabbody'), tooltip = $('tooltip'), cursorEl = $('cursor');
 function tabItems(){
   if (tab==='search'){ const q = searchText.trim().toLowerCase(); return ITEMS.filter(it => !q || it.th.toLowerCase().includes(q) || it.en.toLowerCase().includes(q) || it.key.includes(q)).map(i=>i.key); }
-  if (tab==='transport') return ITEMS.filter(it => ['slime','honey','sticky_piston','piston','observer','sig_block'].includes(it.key)).map(i=>i.key);
+  if (tab==='transport') return [...ITEMS.filter(it => it.tab==='transport').map(i=>i.key), 'slime','honey','piston','sticky_piston','observer'];
   return ITEMS.filter(it => it.tab === tab).map(i=>i.key);
 }
 function slotHTML(k, attrs){ return `<div class="slot" ${attrs} tabindex="-1">${k ? `<img src="${ICONS[k]}" alt="">` : ''}</div>`; }
@@ -85,14 +85,14 @@ function drawInv(){
     const thumbTop = maxScroll > 0 ? scrollRow / maxScroll : 0;
     html += `<div id="gridrow"><div id="cgrid" class="grid9">${vis.join('')}</div><div id="scroll" aria-label="เลื่อนรายการ"><div id="thumb" class="${maxScroll>0?'':'off'}" style="top:calc(${thumbTop} * (${18*5}*var(--u) - 15*var(--u)))"></div></div></div>`;
     if (!items.length) html += `<p id="emptynote">ไม่พบไอเทม</p>`;
-    if (tab==='transport') html += `<p class="lbl" style="margin-top:6px">ราง รถราง ดรอปเปอร์ ดิสเพนเซอร์ และฮอปเปอร์ ยังไม่มีในเวอร์ชันนี้</p>`;
     html += `<div id="invbottom"><div class="grid9">${hotbar.map((k,i)=>slotHTML(k,`data-h="${i}" data-k="${k||''}"`)).join('')}</div>${trashHTML()}</div>`;
     tabBody.dataset.max = maxScroll;
   }
   tabBody.innerHTML = html;
 }
 function trashHTML(){ return `<div><p class="lbl">ทิ้ง</p><div class="slot" data-trash="1" data-tip="ทิ้งไอเทม|Shift+คลิก = ล้างทุกช่อง" title="ทิ้ง"><svg width="70%" height="70%" viewBox="0 0 16 16" style="image-rendering:pixelated" aria-hidden="true"><path fill="#3b3732" d="M3 4h10v1H3zM6 2h4v2H6zM4 5h8v9H4z"/><path fill="#8c877d" d="M6 7h1v5H6zM9 7h1v5H9z"/></svg></div></div>`; }
-function setCursor(k){ cursor = k; if (k){ cursorEl.src = ICONS[k]; cursorEl.classList.remove('hidden'); } else cursorEl.classList.add('hidden'); }
+let cursorN = 0;
+function setCursor(k, n){ cursor = k; cursorN = k ? (n ?? MAXSTACK(k)) : 0; const cc = $('cursorcnt'); if (k){ cursorEl.src = ICONS[k]; cursorEl.classList.remove('hidden'); cc.textContent = cursorN > 1 && contOpen ? cursorN : ''; cc.classList.toggle('hidden', !(cursorN > 1 && contOpen)); } else { cursorEl.classList.add('hidden'); cc.classList.add('hidden'); } }
 function firstEmptyHotbar(){ const i = hotbar.indexOf(null); return i >= 0 ? i : sel; }
 tabsEl.addEventListener('click', e=>{ const b = e.target.closest('.tab'); if (!b) return; tab = b.dataset.tab; scrollRow = 0; drawInv(); if (tab==='search') setTimeout(()=>$('search').focus(), 0); sfx('click_on'); });
 $('search').addEventListener('input', e=>{ searchText = e.target.value; scrollRow = 0; drawInv(); $('search').focus(); });
@@ -112,7 +112,7 @@ let dragScroll = false;
 addEventListener('mouseup', ()=>{ dragScroll = false; });
 tabBody.addEventListener('wheel', e=>{ e.preventDefault(); scrollRow += e.deltaY > 0 ? 1 : -1; drawInv(); }, {passive:false});
 addEventListener('mousemove', e=>{
-  if (!cursorEl.classList.contains('hidden')){ cursorEl.style.left = e.clientX + 'px'; cursorEl.style.top = e.clientY + 'px'; }
+  if (!cursorEl.classList.contains('hidden')){ cursorEl.style.left = e.clientX + 'px'; cursorEl.style.top = e.clientY + 'px'; const cc = $('cursorcnt'); cc.style.left = (e.clientX + 2) + 'px'; cc.style.top = (e.clientY) + 'px'; }
   if (dragScroll){ const sc = $('scroll'); if (sc){ const r = sc.getBoundingClientRect(); const max = +tabBody.dataset.max || 0; const nr = clamp(Math.round((e.clientY - r.top) / r.height * max), 0, max); if (nr !== scrollRow){ scrollRow = nr; drawInv(); } } }
   const s = !locked && e.target.closest && e.target.closest('.slot');
   if (s && (s.dataset.k || s.dataset.tip)){
@@ -147,7 +147,7 @@ $('importfile').addEventListener('change', async e=>{ const f = e.target.files[0
 document.addEventListener('pointerlockchange', ()=>{
   locked = document.pointerLockElement === canvas;
   if (locked){ $('menu').classList.add('hidden'); $('inv').classList.add('hidden'); invOpen = false; $('btn-resume').textContent = 'กลับเข้าเกม'; }
-  else { keys.clear(); input = {fw:0, st:0, jump:false}; mouseL = mouseR = false; if (!invOpen && !chatOpen && !signOpen) showMenu('m-main'); }
+  else { keys.clear(); input = {fw:0, st:0, jump:false}; mouseL = mouseR = false; if (!invOpen && !chatOpen && !signOpen && !contOpen) showMenu('m-main'); }
   updateHudVis();
 });
 function updateHudVis(){ const on = !hudHidden; $('hud').style.display = on ? '' : 'none'; $('cross').style.display = locked && on && camMode===0 ? '' : 'none'; $('f3l').classList.toggle('hidden', !showF3); $('f3r').classList.toggle('hidden', !showF3); }

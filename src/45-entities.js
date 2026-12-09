@@ -64,6 +64,7 @@ function moveEntity(e, dx, dy, dz, canStep){
 // ---------- player tick (20 TPS) ----------
 function tickPlayer(){
   P.px = P.x; P.py = P.y; P.pz = P.z;
+  if (P.riding){ const c = P.riding; if (c.dead){ P.riding = null; } else { P.sneak = keys.has('ShiftLeft') || keys.has('ShiftRight'); if (P.sneak){ dismount(); return; } P.x = c.x; P.y = c.y + 0.3; P.z = c.z; P.vx = P.vy = P.vz = 0; P.onGround = true; return; } }
   const fw = input.fw, st = input.st;
   const sinY = Math.sin(P.yaw), cosY = Math.cos(P.yaw);
   let mx = -sinY*fw + cosY*st, mz = -cosY*fw - sinY*st; const ml = Math.hypot(mx,mz); if (ml > 0){ mx/=ml; mz/=ml; }
@@ -91,8 +92,9 @@ function tickPlayer(){
   if (P.y < -20){ P.y = GROUND+1; P.vy = 0; }
   // footsteps
   const moved = Math.hypot(P.x-P.px, P.z-P.pz);
-  if (P.onGround && moved > 0.01){ P.stepAcc += moved; if (P.stepAcc > 1.7){ P.stepAcc = 0; const id = getId(Math.floor(P.x), Math.floor(P.y-0.2), Math.floor(P.z)); if (id) sfxStep(B[id].snd); } }
+  if (P.onGround && moved > 0.01){ P.stepAcc += moved; if (P.stepAcc > 1.7){ P.stepAcc = 0; const id = getId(Math.floor(P.x), Math.floor(P.y-0.2), Math.floor(P.z)); if (id) sfxStep(B[id].snd); if (!P.sneak) vibrate(P.x,P.y,P.z,1); } }
   P.walkDist += moved;
+  for (const c of entities){ if (c.type!=='cart' || c.dead) continue; if (Math.abs(c.x-P.x) < c.hw+P.hw && Math.abs(c.z-P.z) < c.hw+P.hw && P.y < c.y+c.h && P.y+P.h > c.y){ c.vx += P.vx*0.15; c.vz += P.vz*0.15; } }
   // sculk-like vibration is not in this phase
 }
 
@@ -101,21 +103,21 @@ function primeTNT(x,y,z,fuse){
   const e = {type:'tnt', x:x+0.5, y, z:z+0.5, px:x+0.5, py:y, pz:z+0.5, vx:(Math.random()-0.5)*0.04*TPS, vy:0.2*TPS, vz:(Math.random()-0.5)*0.04*TPS, hw:0.49, h:0.98, fuse, mob:false, all:true};
   e.mesh = new THREE.Mesh(singleBlockGeometry(BI.tnt, null, [1,0]), matEntity); e.mesh.geometry.translate(-0.5,0,-0.5);
   e.flash = new THREE.Mesh(new THREE.BoxGeometry(1.02,1.02,1.02), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.55, depthWrite:false})); e.flash.position.y = 0.5; e.mesh.add(e.flash);
-  scene.add(e.mesh); entities.push(e); sfx('fuse', x,y,z);
+  scene.add(e.mesh); entities.push(e); sfx('fuse', x,y,z); vibrate(x+0.5,y+0.5,z+0.5,10);
 }
 function startFalling(x,y,z,id){
   setBlock(x,y,z,AIR,null);
   const e = {type:'fall', id, x:x+0.5, y, z:z+0.5, px:x+0.5, py:y, pz:z+0.5, vx:0, vy:0, vz:0, hw:0.49, h:0.98, mob:false};
   e.mesh = new THREE.Mesh(singleBlockGeometry(id, null, [1,0]), matEntity); e.mesh.geometry.translate(-0.5,0,-0.5); scene.add(e.mesh); entities.push(e);
 }
-function dropItem(key, x,y,z, vx,vy,vz){
-  const e = {type:'item', key, x, y, z, px:x, py:y, pz:z, vx, vy, vz, hw:0.125, h:0.25, mob:false, age:0};
+function dropItem(key, x,y,z, vx,vy,vz, n=1){
+  const e = {type:'item', key, n, x, y, z, px:x, py:y, pz:z, vx, vy, vz, hw:0.125, h:0.25, mob:false, age:0};
   const tex = new THREE.TextureLoader().load(ICONS[key]); tex.magFilter = THREE.NearestFilter;
   e.mesh = new THREE.Sprite(new THREE.SpriteMaterial({map:tex})); e.mesh.scale.set(0.35,0.35,0.35); scene.add(e.mesh); entities.push(e);
 }
 function removeEntity(e){ scene.remove(e.mesh); e.dead = true; }
 function explode(cx,cy,cz,power){
-  sfx('boom', cx,cy,cz);
+  sfx('boom', cx,cy,cz); vibrate(cx,cy,cz,15);
   for (let i=0;i<40;i++) spawnP(cx+(Math.random()-0.5)*3, cy+(Math.random()-0.2)*2.5, cz+(Math.random()-0.5)*3, (Math.random()-0.5)*4, Math.random()*3, (Math.random()-0.5)*4, [0.85,0.85,0.85].map(v=>v*(0.7+Math.random()*0.3)), 0.4+Math.random()*0.4, 0.9+Math.random()*0.6, -0.5);
   for (let i=0;i<10;i++) spawnP(cx, cy+0.5, cz, (Math.random()-0.5)*8, Math.random()*6, (Math.random()-0.5)*8, [1,0.75,0.3], 0.3, 0.3, 0, 1.2);
   const r = power*0.85;
@@ -140,6 +142,8 @@ function tickEntities(){
     } else if (e.type==='fall'){
       e.vy -= 0.04*TPS*TPS*DT; moveEntity(e, 0, e.vy*DT, 0, false); e.vy *= 0.98;
       if (e.onGround){ removeEntity(e); const x = Math.floor(e.x), y = Math.round(e.y), z = Math.floor(e.z); const cur = getId(x,y,z); if (cur===AIR || B[cur].push==='destroy'){ if (cur!==AIR) breakBlock(x,y,z,false); setBlock(x,y,z,e.id,null); sfxPlace(e.id); } }
+    } else if (e.type==='cart'){ tickCart(e);
+    } else if (e.type==='proj'){ tickProjectile(e);
     } else if (e.type==='item'){
       e.age++; e.vy -= 0.04*TPS*TPS*DT; moveEntity(e, e.vx*DT, e.vy*DT, e.vz*DT, false); e.vx *= 0.9; e.vz *= 0.9; e.vy *= 0.98;
       if (e.onGround){ e.vx *= 0.6; e.vz *= 0.6; }
@@ -147,7 +151,8 @@ function tickEntities(){
     }
   }
   for (let i=entities.length-1;i>=0;i--) if (entities[i].dead) entities.splice(i,1);
-  tickPlates([P, ...entities]);
+  tickPlates([P, ...entities.filter(e=>!e.noPlate && !e.dead)]);
+  tickDetectors(); tickTripwire([P, ...entities.filter(e=>!e.noPlate && !e.dead)]);
 }
 function pushEntitiesOut(x,y,z,id){
   const bs = blockBoxes(x,y,z); if (!bs) return;
@@ -176,6 +181,8 @@ function breakBlock(x,y,z, fx){
   if (d.piston && st.ext){ const f = DIRS[st.f]; if (getId(x+f[0],y+f[1],z+f[2])===HEAD) setBlock(x+f[0],y+f[1],z+f[2],AIR,null); }
   if (id===HEAD){ const f = DIRS[opp(st.f)]; const bid = getId(x+f[0],y+f[1],z+f[2]); if (B[bid].piston) setBlock(x+f[0],y+f[1],z+f[2],AIR,null); }
   if (d.sign) removeSignMesh(IX(x,y,z));
+  if (st && st.inv) for (const it of st.inv) if (it) dropItem(it.k, x+0.5, y+0.5, z+0.5, (Math.random()-0.5)*2, 2, (Math.random()-0.5)*2, it.n);
+  if (fx) vibrate(x+0.5,y+0.5,z+0.5,12);
 }
 
 // ---------- dust model (needs world neighbours) ----------

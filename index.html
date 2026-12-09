@@ -54,6 +54,8 @@ input{font:inherit}
   box-shadow:inset var(--u) var(--u) 0 var(--slot-lo),inset calc(-1*var(--u)) calc(-1*var(--u)) 0 var(--slot-hi);cursor:pointer}
 .slot img{width:calc(16*var(--u));height:calc(16*var(--u));image-rendering:pixelated;pointer-events:none}
 .slot:hover:after{content:"";position:absolute;inset:var(--u);background:#ffffff80}
+.slot .cnt{position:absolute;right:calc(1*var(--u));bottom:0;font-size:calc(7*var(--u));color:#fff;text-shadow:var(--u) var(--u) 0 #3a3a3a;pointer-events:none}
+#cursorcnt{position:fixed;pointer-events:none;z-index:61;font-size:calc(7*var(--u));color:#fff;text-shadow:var(--u) var(--u) 0 #3a3a3a}
 .slot.trash{background:#8c877d url("") center/70% no-repeat}
 .grid9{display:grid;grid-template-columns:repeat(9,calc(18*var(--u)))}
 
@@ -187,6 +189,15 @@ input{font:inherit}
   </div>
 </div>
 
+<div id="cont" class="overlay hidden" role="dialog" aria-label="ภาชนะ">
+  <div class="win">
+    <p class="lbl" id="conttitle"></p>
+    <div id="contgrid"></div>
+    <p class="lbl" style="margin-top:calc(4*var(--u))">ช่องเก็บของ (คลิกขวา = วางทีละชิ้น · Shift+คลิก = ย้ายทั้งกอง)</p>
+    <div id="contstore" class="grid9"></div>
+    <div id="conthot" class="grid9" style="margin-top:calc(3*var(--u))"></div>
+  </div>
+</div>
 <div id="signdlg" class="overlay hidden" role="dialog" aria-label="เขียนป้าย">
   <div class="win">
     <div class="lbl">เขียนป้าย (Enter = เสร็จ)</div>
@@ -195,7 +206,7 @@ input{font:inherit}
   </div>
 </div>
 <div id="tooltip" class="hidden"></div>
-<img id="cursor" class="hidden" alt="">
+<img id="cursor" class="hidden" alt=""><span id="cursorcnt" class="hidden"></span>
 <input type="file" id="importfile" accept=".json,application/json" class="hidden">
 <div id="loading">กำลังสร้างโลก...</div>
 <div id="err" class="hidden" role="alert"></div>
@@ -656,8 +667,7 @@ reg('item_frame', {th:'กรอบรูป', en:'Item Frame', tab:'color', sha
   needs:'attach', place: c => (c.face===UP||c.face===DOWN) ? null : {a:opp(c.face)}, state:()=>({a:Nn}),
   model: st => withM([bx(2,2,15,14,14,16,{s:'frame', n:'frame', side:'planks_oak'})], rotH(opp(st.a)))});
 
-finalizeRegistry();
-const AIR = BI.air, MOVING = BI.moving;
+
 
 // ---------------- helpers about blocks ----------------
 function defaultState(id){ const d = B[id]; return d.state ? d.state() : null; }
@@ -674,6 +684,120 @@ function torchModel(st){
   const d = DIRS[st.a];
   return withM(bs, mmul(MT(.5+d[0]*0.36, 0.2, .5+d[2]*0.36), MRY(YROT[opp(st.a)]||0), MRX(-0.42), MT(-.5,0,-.5)));
 }
+// ===== 16-blocks3.js =====
+// ======================================================================
+// Phase 3 blocks: containers, rails, tripwire, sculk sensor, target, items
+// ======================================================================
+// ---- tiles ----
+tile('machine_side', p=>p.fill((x,y)=>{ if (edge(x,y)) return [86,86,86]; return p.jit((x+y)%5===0?[112,112,112]:[132,132,132],0.12); }));
+tile('machine_top', p=>p.fill((x,y)=>{ if (edge(x,y)) return [86,86,86]; if (x>=3&&x<=12&&y>=3&&y<=12) return p.jit([150,150,150],0.06); return p.jit([126,126,126],0.1); }));
+tile('dispenser_front', p=>p.fill((x,y)=>{ if (edge(x,y)) return [86,86,86]; const d=Math.hypot(x-7.5,y-7.5); if (d<2.6) return [24,24,24]; if (d<3.6) return [70,70,70]; if (y===12&&x>3&&x<12) return [60,60,60]; return p.jit([132,132,132],0.1); }));
+tile('dropper_front', p=>p.fill((x,y)=>{ if (edge(x,y)) return [86,86,86]; if (x>=5&&x<=10&&y>=5&&y<=9) return (x===5||y===5)?[60,60,60]:[24,24,24]; return p.jit([132,132,132],0.1); }));
+tile('chest_side', p=>p.fill((x,y)=>{ if (edge(x,y)) return [92,62,30]; if (y===6||y===7) return [76,50,24]; return p.jit([170,118,58],0.1); }));
+tile('chest_front', p=>p.fill((x,y)=>{ if (x>=7&&x<=8&&y>=5&&y<=9) return [200,200,200]; if (edge(x,y)) return [92,62,30]; if (y===6||y===7) return [76,50,24]; return p.jit([170,118,58],0.1); }));
+tile('chest_top', p=>p.fill((x,y)=>{ if (edge(x,y)) return [92,62,30]; return p.jit([176,124,62],0.1); }));
+tile('hopper_out', p=>p.fill((x,y)=>{ if (edge(x,y)) return [44,44,48]; return p.jit((y%4===0)?[66,66,70]:[78,78,82],0.08); }));
+tile('hopper_in', p=>p.fill((x,y)=>{ if (x<2||y<2||x>13||y>13) return p.jit([78,78,82],0.06); return p.jit([34,34,38],0.1); }));
+function railTile(name, rail, extra){ return tile(name, p=>p.fill((x,y)=>{
+  if ((x===2||x===3||x===12||x===13)) return x===2||x===12 ? [rail[0]*1.2,rail[1]*1.2,rail[2]*1.2] : rail;
+  if (extra){ const e = extra(x,y); if (e) return e; }
+  if (y%4===1||y%4===2){ if (x>=1&&x<=14) return p.jit([120,86,52],0.1); }
+  return [0,0,0,0]; })); }
+railTile('rail', [150,150,154]);
+railTile('prail_off', [200,160,40], (x,y)=> (x===7||x===8) ? [90,20,16] : null);
+railTile('prail_on', [236,196,60], (x,y)=> (x===7||x===8) ? [255,70,40] : null);
+railTile('drail_off', [150,150,154], (x,y)=> (x>=6&&x<=9&&y>=5&&y<=10) ? [92,30,24] : null);
+railTile('drail_on', [150,150,154], (x,y)=> (x>=6&&x<=9&&y>=5&&y<=10) ? [255,70,40] : null);
+railTile('arail_off', [150,150,154], (x,y)=> (x===7||x===8) ? [80,30,26] : null);
+railTile('arail_on', [150,150,154], (x,y)=> (x===7||x===8) ? [255,90,50] : null);
+tile('rail_curve', p=>p.fill((x,y)=>{ const d = Math.hypot(x+0.5-16, y+0.5-16);
+  if (Math.abs(d-13)<1.1 || Math.abs(d-3.6)<1.1) return Math.abs(d-13)<0.55||Math.abs(d-3.6)<0.55 ? [180,180,184] : [150,150,154];
+  const a = Math.atan2(16-(y+0.5), 16-(x+0.5)); if (d>2&&d<14.5 && (Math.abs(a-0.35)<0.08 || Math.abs(a-0.8)<0.08 || Math.abs(a-1.25)<0.08)) return p.jit([120,86,52],0.1);
+  return [0,0,0,0]; }));
+tile('hook', p=>p.fill((x,y)=>p.jit((x+y)%3===0?[140,104,62]:[170,128,78],0.08)));
+tile('hook_metal', p=>p.fill(()=>p.jit([180,180,186],0.06)));
+tile('string', p=>p.fill(()=>[236,236,236]));
+tile('sculk_top', p=>p.fill((x,y)=>{ const v = (x*7+y*13)%11; if (v===0||v===5) return [40,200,200]; return p.jit([16,42,52],0.25); }));
+tile('sculk_side', p=>p.fill((x,y)=>{ if (y<3) return p.jit([22,58,70],0.2); return p.jit([18,34,40],0.25); }));
+tile('sculk_tendril', p=>p.fill(()=>p.jit([40,96,110],0.15)));
+tile('sculk_tendril_on', p=>p.fill(()=>p.jit([80,240,240],0.08)));
+tile('cart', p=>p.fill((x,y)=>{ if (edge(x,y)) return [70,70,76]; return p.jit((x%5===0)?[108,108,116]:[128,128,136],0.06); }));
+SPR.minecart = sprite(g=>{ px(g,1,6,14,7,'#7c7c86'); px(g,2,7,12,4,'#4a4a52'); px(g,1,6,14,1,'#a0a0aa'); px(g,3,13,3,2,'#2c2c30'); px(g,10,13,3,2,'#2c2c30'); });
+SPR.snowball = sprite(g=>{ px(g,5,5,6,6,'#f2f6fa'); px(g,4,6,8,4,'#f2f6fa'); px(g,6,4,4,8,'#f2f6fa'); px(g,9,9,2,2,'#c8d2dc'); });
+SPR.rail = TILES.rail.c; SPR.prail = TILES.prail_on.c; SPR.drail = TILES.drail_off.c; SPR.arail = TILES.arail_off.c; SPR.string = sprite(g=>{ for (let i=0;i<10;i++) px(g,3+i,10-Math.round(Math.sin(i)*2),1,1,'#e8e8e8'); });
+SPR.hook = sprite(g=>{ px(g,6,2,4,12,'#a77a48'); px(g,7,6,6,2,'#c0c0c8'); px(g,11,6,2,5,'#c0c0c8'); });
+
+// ---- containers ----
+const MAXSTACK = k => k==='minecart_item' ? 1 : (k==='snowball_item' || k==='sign') ? 16 : 64;
+reg('chest', {th:'หีบ', en:'Chest', tab:'redstone', shape:'model', opaque:false, cond:false, push:'block', snd:'wood', container:27,
+  state:()=>({f:Nn, inv:Array(27).fill(null)}), place: c => ({f:opp(c.hf)}),
+  model: st => withM([bx(1,0,1,15,14,15,{n:'chest_front', up:'chest_top', down:'chest_top', side:'chest_side'})], rotH(st.f)),
+  collide: ()=>[cbox(1,0,1,15,14,15)]});
+reg('hopper', {th:'ฮอปเปอร์', en:'Hopper', tab:'redstone', shape:'model', opaque:false, cond:false, push:'block', snd:'metal', container:5,
+  state:()=>({f:DOWN, inv:Array(5).fill(null), cd:0, lock:false}),
+  place: c => ({f: c.face===UP ? DOWN : opp(c.face)}),
+  model: st => { const t = 'hopper_out'; const bs = [bx(0,10,0,16,11,16,'hopper_out'), bx(0,11,0,2,16,16,t), bx(14,11,0,16,16,16,t), bx(2,11,0,14,16,2,t), bx(2,11,14,14,16,16,t), bx(2,10.9,2,14,11.1,14,'hopper_in'), bx(4,4,4,12,10,12,t)];
+    if (st.f===DOWN) bs.push(bx(6,0,6,10,4,10,t)); else { const s = [bx(6,4,0,10,8,4,t)]; bs.push(...withM(s, rotH(st.f))); }
+    return bs; },
+  collide: ()=>[cbox(0,10,0,16,16,16), cbox(4,4,4,12,10,12)]});
+function dispDef(name, th, en, front){
+  reg(name, {th, en, tab:'redstone', snd:'stone', push:'block', container:9, cond:true,
+    state:()=>({f:Nn, inv:Array(9).fill(null), trig:false}), place: c => ({f:opp(c.look6)}),
+    cubeTex: st => { const f = st ? st.f : Nn; const vert = f===UP || f===DOWN; const r = Array(6).fill('machine_side'); if (!vert){ r[2] = r[3] = 'machine_top'; } r[f] = front; return r; }});
+}
+dispDef('dispenser','ดิสเพนเซอร์','Dispenser','dispenser_front');
+dispDef('dropper','ดรอปเปอร์','Dropper','dropper_front');
+
+// ---- rails ----
+const RAIL_STRAIGHT = ['ns','ew','asc_n','asc_s','asc_e','asc_w'];
+function railMatrix(shape){
+  const sh = (a,b,c,d) => { const m = new THREE.Matrix4(); m.set(1,0,0,0, a,1,b,d, 0,0,1,0, 0,0,0,1); return m; };
+  switch (shape){
+    case 'ns': return null; case 'ew': return rotH(E);
+    case 'asc_n': return sh(0,-1,0,1); case 'asc_s': return sh(0,1,0,0);
+    case 'asc_e': return mmul(sh(1,0,0,0), rotH(E)); case 'asc_w': return mmul(sh(-1,0,0,1), rotH(E));
+    case 'se': return null; case 'sw': return rotH(E); case 'nw': return rotH(S); case 'ne': return rotH(Wd);
+  }
+  return null;
+}
+function railDef(name, th, en, offTex, onTex, sprite, kind){
+  reg(name, {th, en, tab:'transport', shape:'model', opaque:false, cond:false, collide:'none', render:'cutout', snd:'metal', needs:'top', sprite, rail:kind,
+    state:()=>({shape:'ns', on:false}),
+    model: st => { const curve = st.shape.length===2 && st.shape!=='ns' && st.shape!=='ew';
+      const t = curve ? 'rail_curve' : (st.on && onTex ? onTex : offTex);
+      const M = railMatrix(st.shape); const b = [bx(0,0,0,16,1,16, {up:t, down:t, side:'white'}, {emit: st.on && onTex ? 0.22 : 0, faces:'updown'})]; return M ? withM(b, M) : b; }});
+}
+railDef('rail','ราง','Rail','rail',null,'rail','rail');
+railDef('powered_rail','รางเร่ง','Powered Rail','prail_off','prail_on','prail','powered');
+railDef('detector_rail','รางตรวจจับ','Detector Rail','drail_off','drail_on','drail','detector');
+railDef('activator_rail','รางสั่งงาน','Activator Rail','arail_off','arail_on','arail','activator');
+reg('minecart_item', {th:'รถราง', en:'Minecart', tab:'transport', shape:'none', opaque:false, collide:'none', isItem:true, sprite:'minecart'});
+reg('cart_model', {item:false, shape:'model', opaque:false, cond:false, collide:'none',
+  model: () => [bx(1,1,2,15,2,14,'cart'), bx(1,2,2,15,9,3,'cart'), bx(1,2,13,15,9,14,'cart'), bx(1,2,3,2,9,13,'cart'), bx(14,2,3,15,9,13,'cart'), bx(3,0,3,5,2,5,'hopper_out'), bx(11,0,3,13,2,5,'hopper_out'), bx(3,0,11,5,2,13,'hopper_out'), bx(11,0,11,13,2,13,'hopper_out')]});
+
+// ---- tripwire ----
+reg('tripwire_hook', {th:'ตะขอสายสะดุด', en:'Tripwire Hook', tab:'redstone', shape:'model', opaque:false, cond:false, collide:'none', push:'destroy', snd:'wood', sprite:'hook',
+  needs:'attach', state:()=>({a:S, on:false, att:false}),
+  place: c => (c.face===UP||c.face===DOWN) ? null : {a:opp(c.face)},
+  model: st => withM([bx(6,1,14,10,15,16,'hook'), bx(7,st.on?7:9,6,9,st.on?9:11,14,'hook_metal'), bx(7,st.on?5:7,4,9,st.on?11:13,6,'hook_metal')], rotH(opp(st.a)))});
+reg('tripwire', {th:'เส้นด้ายสายสะดุด', en:'String', tab:'redstone', shape:'model', opaque:false, cond:false, collide:'none', push:'destroy', snd:'wool', sprite:'string', render:'cutout',
+  state:()=>({on:false}),
+  model: (st,x,y,z) => { const ax = x===undefined ? 0 : tripAxis(x,y,z); const h = st.on ? 0.5 : 1.5;
+    return ax===0 ? [bx(0,h,7.6,16,h+0.4,8.4,'string')] : [bx(7.6,h,0,8.4,h+0.4,16,'string')]; }});
+function tripAxis(x,y,z){ const k = id => id===BI.tripwire || id===BI.tripwire_hook; if (k(getId(x+1,y,z)) || k(getId(x-1,y,z))) return 0; return 2; }
+
+// ---- sculk sensor + target ----
+reg('sculk_sensor', {th:'เซ็นเซอร์สั่นสะเทือน', en:'Sculk Sensor', tab:'redstone', shape:'model', opaque:false, cond:false, snd:'wool', push:'block',
+  state:()=>({on:false, cool:false, p:0, freq:0}), light: st => st.on ? 1 : 0,
+  collide: ()=>[cbox(0,0,0,16,8,16)],
+  model: st => { const t = st.on ? 'sculk_tendril_on' : 'sculk_tendril'; const o = {emit: st.on ? 0.8 : 0};
+    return [bx(0,0,0,16,8,16,{up:'sculk_top', side:'sculk_side', down:'sculk_side'},{cull:true}), bx(2,8,2,4,15,4,t,o), bx(12,8,2,14,15,4,t,o), bx(2,8,12,4,15,14,t,o), bx(12,8,12,14,15,14,t,o)]; }});
+B[BI.target].state = ()=>({p:0});
+reg('snowball_item', {th:'ก้อนหิมะ (ปาใส่เป้า)', en:'Snowball', tab:'redstone', shape:'none', opaque:false, collide:'none', isItem:true, sprite:'snowball'});
+B[BI.daylight].push = 'block';
+
+finalizeRegistry();
+const AIR = BI.air, MOVING = BI.moving;
 // ===== 20-world.js =====
 // ======================================================================
 // World storage + Lighting (block light and sky light 0-15, flood fill)
@@ -706,6 +830,7 @@ function setRaw(x,y,z,id,st){
   const i = IX(x,y,z); const oid = ids[i], ost = states.get(i);
   ids[i] = id; if (st) states.set(i, st); else states.delete(i);
   markSecAround(x,y,z); worldDirty = true;
+  onRawSet(i, id);
   const ol = blockLight(oid, ost), nl = blockLight(id, st);
   if (isOpaque[oid] !== isOpaque[id]) queueLight(x,y,z,true);
   else if (ol !== nl) queueLight(x,y,z,false);
@@ -846,6 +971,7 @@ function emitModel(out, x,y,z, id, st, fixedLight){
     const M = b.m; if (M) _nm3.getNormalMatrix(M);
     const tint = b.tint || [1,1,1], emit = b.emit || 0;
     for (let d=0; d<6; d++){
+      if (b.faces==='updown' && d!==2 && d!==3) continue;
       const f = FACE[d];
       const vs = []; const uvs = [];
       for (const c of f.c){
@@ -1161,6 +1287,9 @@ for (const d of B){
   else if (d.name==='repeater') KIND[d.id]='repeater'; else if (d.name==='comparator') KIND[d.id]='comparator'; else if (d.name==='observer') KIND[d.id]='observer';
   else if (d.name==='daylight') KIND[d.id]='daylight'; else if (d.piston) KIND[d.id]='piston'; else if (d.name==='lamp') KIND[d.id]='lamp';
   else if (d.name==='copper_bulb') KIND[d.id]='bulb'; else if (d.name==='note_block') KIND[d.id]='note'; else if (d.tnt) KIND[d.id]='tnt';
+  else if (d.name==='chest') KIND[d.id]='chest'; else if (d.name==='hopper') KIND[d.id]='hopper'; else if (d.name==='dispenser') KIND[d.id]='dispenser'; else if (d.name==='dropper') KIND[d.id]='dropper';
+  else if (d.rail) KIND[d.id] = d.rail==='rail' ? 'rail' : d.rail==='powered' ? 'prail' : d.rail==='detector' ? 'drail' : 'arail';
+  else if (d.name==='tripwire_hook') KIND[d.id]='hook'; else if (d.name==='tripwire') KIND[d.id]='string'; else if (d.name==='sculk_sensor') KIND[d.id]='sculk'; else if (d.name==='target') KIND[d.id]='target';
   else if (d.door) KIND[d.id]='door'; else if (d.trap) KIND[d.id]='trap'; else if (d.gate) KIND[d.id]='gate'; else if (d.name==='bell') KIND[d.id]='bell';
 }
 const isDiode = id => id===REP || id===COMP;
@@ -1221,7 +1350,7 @@ function supported(x,y,z,id,st){
 function dustConnectable(id, st, d){
   if (id===DUST) return true;
   const k = KIND[id];
-  if (k==='sig'||k==='torch'||k==='lever'||k==='button'||k==='plate'||k==='daylight'||B[id].name==='target') return true;
+  if (k==='sig'||k==='torch'||k==='lever'||k==='button'||k==='plate'||k==='daylight'||k==='target'||k==='hook'||k==='drail'||k==='sculk') return true;
   if (k==='repeater'||k==='comparator') return axisOf(st.f)===axisOf(d);
   if (k==='observer') return st.f === d;
   return false;
@@ -1254,6 +1383,9 @@ function weakP(x,y,z,d,noDust){
     case 'comparator': return d===st.f ? st.out : 0;
     case 'observer': return st.on && d===opp(st.f) ? 15 : 0;
     case 'daylight': return st.p;
+    case 'drail': case 'hook': return st.on ? 15 : 0;
+    case 'sculk': return st.on ? st.p : 0;
+    case 'target': return st.p || 0;
   }
   return 0;
 }
@@ -1265,6 +1397,9 @@ function strongP(x,y,z,d,noDust){
     case 'lever': case 'button': return st.on && d===st.a ? 15 : 0;
     case 'plate': return d===DOWN ? st.p : 0;
     case 'repeater': case 'comparator': case 'observer': return weakP(x,y,z,d,false);
+    case 'drail': return st.on && d===DOWN ? 15 : 0;
+    case 'hook': return st.on && d===st.a ? 15 : 0;
+    case 'sculk': return st.on && d===DOWN ? st.p : 0;
   }
   return 0;
 }
@@ -1275,7 +1410,7 @@ function blockPower(x,y,z,noDust){
   return m;
 }
 // power that neighbour n sends into the cell next to it in direction dToTarget
-function emitted(nx,ny,nz,dToTarget,noDust){ const id = getId(nx,ny,nz); if (isCond[id]) return blockPower(nx,ny,nz,noDust); return weakP(nx,ny,nz,dToTarget,noDust); }
+function emitted(nx,ny,nz,dToTarget,noDust){ const id = getId(nx,ny,nz); if (isCond[id]){ const b = blockPower(nx,ny,nz,noDust); return KIND[id]==='target' ? Math.max(b, weakP(nx,ny,nz,dToTarget,noDust)) : b; } return weakP(nx,ny,nz,dToTarget,noDust); }
 function received(x,y,z,skip=-1){ let m = 0; for (let d=0; d<6; d++){ if (d===skip) continue; const v = emitted(x+DIRS[d][0],y+DIRS[d][1],z+DIRS[d][2],opp(d),false); if (v>m){ m=v; if (m>=15) break; } } return m; }
 
 // ---------- dust networks ----------
@@ -1325,7 +1460,7 @@ function diodeSidePower(x,y,z,st,onlyDiodes){
   }
   return m;
 }
-function comparatorRead(x,y,z){ const id = getId(x,y,z); if (KIND[id]==='bulb') return getSt(x,y,z).lit ? 15 : 0; return -1; }
+function comparatorRead(x,y,z){ const id = getId(x,y,z); if (KIND[id]==='bulb') return getSt(x,y,z).lit ? 15 : 0; if (isContainer(id)) return invSignal(getSt(x,y,z).inv); if (KIND[id]==='sculk'){ const st = getSt(x,y,z); return st.on ? st.freq : 0; } return -1; }
 function compRear(x,y,z,st){
   let v = repInput(x,y,z,st); const b = DIRS[opp(st.f)];
   const r = comparatorRead(x+b[0],y,z+b[2]);
@@ -1370,6 +1505,9 @@ function neighborChanged(i){
     case 'trap': case 'gate': { const pw = received(x,y,z) > 0; if (pw !== st.pw){ if (pw !== st.open) sfx(def.iron ? 'iron_door' : 'door', x,y,z, pw); setBlock(x,y,z,id,{...st, pw, open:pw}); } break; }
     case 'bell': { const pw = received(x,y,z) > 0; if (pw !== st.pw){ states.set(i,{...st, pw}); if (pw) ringBell(x,y,z); } break; }
     case 'piston': pistonCheck(x,y,z,st); break;
+    case 'hopper': { const lock = received(x,y,z) > 0; if (lock !== !!st.lock) setBlock(x,y,z,id,{...st, lock}); break; }
+    case 'dispenser': case 'dropper': { const pw = received(x,y,z) > 0 || qcPowered(x,y,z); if (pw && !st.trig){ states.set(i,{...st, trig:true}); scheduleTick(x,y,z,4); } else if (!pw && st.trig) states.set(i,{...st, trig:false}); break; }
+    case 'rail': case 'prail': case 'drail': case 'arail': railNeighbor(x,y,z,id,st); break;
   }
 }
 
@@ -1391,6 +1529,10 @@ function scheduledTick(i){
     case 'observer': if (st.on) setBlock(x,y,z,id,{...st, on:false}); else { setBlock(x,y,z,id,{...st, on:true}); scheduleTick(x,y,z,2); } break;
     case 'lamp': if (st.on && received(x,y,z)===0) setBlock(x,y,z,id,{on:false}); break;
     case 'button': if (st.on){ setBlock(x,y,z,id,{...st, on:false}); sfx('click_off',x,y,z); } break;
+    case 'dispenser': fireDispenser(x,y,z,st,true); break;
+    case 'dropper': fireDispenser(x,y,z,st,false); break;
+    case 'sculk': if (st.on){ setBlock(x,y,z,id,{...st, on:false, cool:true, p:0}); scheduleTick(x,y,z,10); } else if (st.cool) setBlock(x,y,z,id,{...st, cool:false}); break;
+    case 'target': if (st.p) setBlock(x,y,z,id,{...st, p:0}); break;
   }
 }
 
@@ -1549,9 +1691,241 @@ function gameTick(){
   processBlockEvents(); drain();
   // 3. moving blocks finish
   finishMoving(); drain();
+  tickHoppers(); processVibrations(); drain();
   // 4. entities (player, tnt, falling blocks, items) and things that react to them
   tickEntities(); drain();
   if (gameTime % 20 === 0){ tickDaylight(); drain(); }
+}
+// ===== 41-phase3.js =====
+// ======================================================================
+// Redstone Engine, phase 3: containers, hoppers, droppers/dispensers, rails + minecarts,
+// tripwire, sculk sensor (vibrations), target block + snowballs
+// ======================================================================
+const beSets = {hopper:new Set(), hook:new Set(), sculk:new Set()};
+function onRawSet(i, id){
+  for (const k in beSets) beSets[k].delete(i);
+  const n = B[id].name;
+  if (n==='hopper') beSets.hopper.add(i); else if (n==='tripwire_hook') beSets.hook.add(i); else if (n==='sculk_sensor') beSets.sculk.add(i);
+}
+function rebuildBeSets(){ for (const k in beSets) beSets[k].clear(); for (const [i] of states) onRawSet(i, ids[i]); }
+const isContainer = id => !!B[id].container;
+function invOf(x,y,z){ const st = getSt(x,y,z); return st && st.inv ? st.inv : null; }
+function invInsert(inv, k, n=1){
+  const max = MAXSTACK(k); let left = n;
+  for (const s of inv) if (left && s && s.k===k && s.n<max){ const a = Math.min(max-s.n, left); s.n += a; left -= a; }
+  for (let i=0;i<inv.length && left;i++) if (!inv[i]){ const a = Math.min(max, left); inv[i] = {k, n:a}; left -= a; }
+  return n - left;
+}
+function invSignal(inv){ let any = false, f = 0; for (const s of inv) if (s){ any = true; f += s.n / MAXSTACK(s.k); } return any ? Math.floor(1 + f/inv.length*14) : 0; }
+function invChanged(x,y,z){ worldDirty = true; updateAround(x,y,z); if (contOpen && contOpen[0]===x && contOpen[1]===y && contOpen[2]===z) drawCont(); }
+function takeOne(inv, si){ const it = inv[si]; const k = it.k; it.n--; if (it.n <= 0) inv[si] = null; return k; }
+
+// ---------- vibrations (sculk sensor) ----------
+const pendingVib = [];
+function vibrate(x,y,z,freq){
+  for (const i of beSets.sculk){
+    const st = states.get(i); if (!st || st.on || st.cool) continue;
+    const [sx,sy,sz] = unIX(i); const cx = sx+0.5, cy = sy+0.5, cz = sz+0.5;
+    const d = Math.hypot(cx-x, cy-y, cz-z); if (d > 8 || d < 0.5) continue;
+    let blocked = false; for (let t=0.1;t<0.95;t+=0.08){ const id = getId(Math.floor(lerp(x,cx,t)), Math.floor(lerp(y,cy,t)), Math.floor(lerp(z,cz,t))); if (B[id].name.startsWith('wool_')){ blocked = true; break; } }
+    if (blocked) continue;
+    pendingVib.push({i, at: gameTime + Math.max(1, Math.floor(d)), p: Math.max(1, 15 - Math.floor(15/8*d)), freq});
+  }
+}
+function processVibrations(){
+  for (let k=pendingVib.length-1;k>=0;k--){ const v = pendingVib[k]; if (v.at > gameTime) continue; pendingVib.splice(k,1);
+    const st = states.get(v.i); if (!st || ids[v.i]!==BI.sculk_sensor || st.on || st.cool) continue;
+    const [x,y,z] = unIX(v.i); setBlock(x,y,z,BI.sculk_sensor,{...st, on:true, p:v.p, freq:v.freq}); scheduleTick(x,y,z,30); sfx('sculk',x,y,z);
+    for (let n=0;n<6;n++) spawnP(x+0.5,y+0.6,z+0.5,(Math.random()-0.5)*1.5,1+Math.random(),(Math.random()-0.5)*1.5,[0.3,0.95,0.95],0.06,0.6,0,0.8);
+  }
+}
+
+// ---------- dispensers / droppers ----------
+function qcPowered(x,y,z){ for (let d=0; d<6; d++){ if (d===DOWN) continue; if (emitted(x+DIRS[d][0],y+1+DIRS[d][1],z+DIRS[d][2],opp(d),false)>0) return true; } return false; }
+function fireDispenser(x,y,z,st,isDisp){
+  const slots = []; st.inv.forEach((s,i)=>{ if (s) slots.push(i); });
+  if (!slots.length){ sfx('click_off',x,y,z); return; }
+  const si = slots[Math.floor(Math.random()*slots.length)]; const it = st.inv[si]; const f = DIRS[st.f]; const fx=x+f[0], fy=y+f[1], fz=z+f[2];
+  vibrate(x+0.5,y+0.5,z+0.5,10);
+  if (!isDisp && isContainer(getId(fx,fy,fz))){ if (invInsert(invOf(fx,fy,fz), it.k, 1)){ takeOne(st.inv, si); invChanged(fx,fy,fz); invChanged(x,y,z); sfx('click_on',x,y,z); } else sfx('click_off',x,y,z); return; }
+  if (isDisp){
+    if (it.k==='tnt' && getId(fx,fy,fz)===AIR){ takeOne(st.inv, si); invChanged(x,y,z); primeTNT(fx,fy,fz,80); return; }
+    if (it.k==='minecart_item' && B[getId(fx,fy,fz)].rail){ takeOne(st.inv, si); invChanged(x,y,z); spawnCart(fx,fy,fz); return; }
+    if (it.k==='snowball_item'){ takeOne(st.inv, si); invChanged(x,y,z); throwSnowball(x+0.5+f[0]*0.7, y+0.5+f[1]*0.7, z+0.5+f[2]*0.7, f[0]*22+(Math.random()-0.5)*0.6, f[1]*22+1, f[2]*22+(Math.random()-0.5)*0.6); sfx('throw',x,y,z); return; }
+  }
+  const k = takeOne(st.inv, si); invChanged(x,y,z);
+  dropItem(k, x+0.5+f[0]*0.7, y+0.5+f[1]*0.7-0.125, z+0.5+f[2]*0.7, f[0]*4+(Math.random()-0.5)*0.6, f[1]*4+(f[1]?0:1.2), f[2]*4+(Math.random()-0.5)*0.6);
+  sfx('click_on',x,y,z);
+}
+
+// ---------- hoppers (block entity phase) ----------
+function tickHoppers(){
+  for (const i of beSets.hopper){
+    const st = states.get(i); if (!st || ids[i]!==BI.hopper) continue;
+    if (st.cd > 0){ st.cd--; continue; } if (st.lock) continue;
+    const [x,y,z] = unIX(i); let did = false;
+    const f = DIRS[st.f]; const tx=x+f[0], ty=y+f[1], tz=z+f[2];
+    if (isContainer(getId(tx,ty,tz))){ const tin = invOf(tx,ty,tz);
+      for (let s=0;s<st.inv.length;s++){ const it = st.inv[s]; if (!it) continue; if (invInsert(tin, it.k, 1)){ takeOne(st.inv, s); did = true; invChanged(tx,ty,tz); break; } } }
+    if (isContainer(getId(x,y+1,z))){ const ain = invOf(x,y+1,z);
+      for (let s=0;s<ain.length;s++){ const it = ain[s]; if (!it) continue; if (invInsert(st.inv, it.k, 1)){ takeOne(ain, s); did = true; invChanged(x,y+1,z); break; } } }
+    else if (!opaqueAt(x,y+1,z)){
+      for (const e of entities){ if (e.type!=='item' || e.dead || e.x<x || e.x>=x+1 || e.z<z || e.z>=z+1 || e.y<y+0.6 || e.y>=y+2) continue;
+        const n = invInsert(st.inv, e.key, e.n||1); if (n){ e.n = (e.n||1) - n; if (e.n <= 0) removeEntity(e); did = true; } }
+    }
+    if (did){ st.cd = 8; invChanged(x,y,z); }
+  }
+}
+
+// ---------- rails ----------
+const isRail = id => !!B[id].rail;
+const DLET = {[E]:'e',[Wd]:'w',[S]:'s',[Nn]:'n'};
+function railConns(x,y,z){
+  const c = [];
+  for (const d of HORIZ){ const nx=x+DIRS[d][0], nz=z+DIRS[d][2];
+    if (isRail(getId(nx,y,nz))) c.push([d,0]); else if (isRail(getId(nx,y+1,nz))) c.push([d,1]); else if (isRail(getId(nx,y-1,nz))) c.push([d,-1]); }
+  return c;
+}
+function railShape(x,y,z,id,cur){
+  const c = railConns(x,y,z); const ds = c.map(e=>e[0]); const has = d => ds.includes(d);
+  const up = c.find(e=>e[1]===1); if (up) return 'asc_' + DLET[up[0]];
+  if (has(Nn) && has(S)) return 'ns'; if (has(E) && has(Wd)) return 'ew';
+  if (B[id].rail==='rail' && c.length >= 2){ if (has(S)&&has(E)) return 'se'; if (has(S)&&has(Wd)) return 'sw'; if (has(Nn)&&has(E)) return 'ne'; if (has(Nn)&&has(Wd)) return 'nw'; }
+  if (c.length) return (c[0][0]===E || c[0][0]===Wd) ? 'ew' : 'ns';
+  return cur || 'ns';
+}
+function railAxisDirs(shape){ return (shape==='ew' || shape==='asc_e' || shape==='asc_w') ? [E,Wd] : [S,Nn]; }
+function poweredChain(x,y,z,id,shape){
+  if (received(x,y,z) > 0) return true;
+  for (const d of railAxisDirs(shape)){
+    let cx=x, cy=y, cz=z;
+    for (let k=0;k<8;k++){
+      const nx=cx+DIRS[d][0], nz=cz+DIRS[d][2]; let ny = -1;
+      for (const dy of [0,1,-1]) if (getId(nx,cy+dy,nz)===id){ ny = cy+dy; break; }
+      if (ny < 0) break; const s = getSt(nx,ny,nz); if (axisOf(railAxisDirs(s.shape)[0]) !== axisOf(d) || s.shape.length===2 && !['ns','ew'].includes(s.shape)) break;
+      if (received(nx,ny,nz) > 0) return true; cx=nx; cy=ny; cz=nz;
+    }
+  }
+  return false;
+}
+function railNeighbor(x,y,z,id,st){
+  const shape = railShape(x,y,z,id,st.shape); let on = st.on;
+  const kind = B[id].rail;
+  if (kind==='powered' || kind==='activator') on = poweredChain(x,y,z,id,shape);
+  if (shape !== st.shape || on !== st.on){
+    setBlock(x,y,z,id,{...st, shape, on});
+    if (on !== st.on) for (const d of railAxisDirs(shape)) for (let k=1;k<=9;k++) for (const dy of [-1,0,1]) enqueue(x+DIRS[d][0]*k, y+dy, z+DIRS[d][2]*k);
+  }
+}
+
+// ---------- minecarts ----------
+const DV2 = {[E]:[1,0],[Wd]:[-1,0],[S]:[0,1],[Nn]:[0,-1]};
+const RAIL_ENDS = {ns:[Nn,S], ew:[E,Wd], asc_n:[Nn,S], asc_s:[S,Nn], asc_e:[E,Wd], asc_w:[Wd,E], se:[S,E], sw:[S,Wd], ne:[Nn,E], nw:[Nn,Wd]};
+function spawnCart(x,y,z){
+  const e = {type:'cart', x:x+0.5, y, z:z+0.5, px:x+0.5, py:y, pz:z+0.5, vx:0, vy:0, vz:0, hw:0.49, h:0.7, mob:false, dir:[0,1]};
+  const g = singleBlockGeometry(BI.cart_model, null, [1,0]); g.translate(-0.5,0,-0.5);
+  e.mesh = new THREE.Mesh(g, matEntity); scene.add(e.mesh); entities.push(e); return e;
+}
+const cartCells = new Map();
+function tickCart(e){
+  let cx = Math.floor(e.x), cy = Math.floor(e.y + 0.05), cz = Math.floor(e.z);
+  let rid = getId(cx,cy,cz); if (!isRail(rid) && isRail(getId(cx,cy-1,cz))){ cy--; rid = getId(cx,cy,cz); }
+  if (!isRail(rid)){ e.vy -= 32*DT; moveEntity(e, e.vx*DT, e.vy*DT, e.vz*DT, false); if (e.onGround){ e.vx *= 0.8; e.vz *= 0.8; } return; }
+  const st = getSt(cx,cy,cz); const sh = st.shape; const kind = B[rid].rail; const ends = RAIL_ENDS[sh] || [Nn,S];
+  cartCells.set(IX(cx,cy,cz), e);
+  let speed = Math.hypot(e.vx, e.vz); let m = speed > 1e-4 ? [e.vx/speed, e.vz/speed] : e.dir;
+  const dot = d => DV2[d][0]*m[0] + DV2[d][1]*m[1];
+  let ex = dot(ends[0]) >= dot(ends[1]) ? 0 : 1;
+  const asc = sh.startsWith('asc_') ? ends[0] : null;
+  if (asc !== null){ speed += (ex===0 ? -1 : 1) * 4.5 * DT; if (speed < 0){ speed = -speed; ex = 1-ex; } }
+  if (kind==='powered'){
+    if (st.on){
+      if (speed < 0.05){ for (const k of [0,1]){ const back = DV2[ends[1-k]]; if (opaqueAt(cx+back[0],cy,cz+back[1])){ ex = k; speed = 0.2; } } }
+      if (speed > 0.01) speed = Math.min(8, speed + 14*DT);
+    } else { speed *= 0.5; if (speed < 0.05) speed = 0; }
+  }
+  if (kind==='activator' && st.on && P.riding===e) dismount();
+  if (P.riding===e && input.fw > 0){ const lx = -Math.sin(P.yaw), lz = -Math.cos(P.yaw); const ev = DV2[ends[ex]]; const along = lx*ev[0] + lz*ev[1]; if (Math.abs(along) > 0.2){ if (along < 0 && speed < 0.3){ ex = 1-ex; } speed = Math.min(8, speed + 2.5*DT); } }
+  speed = Math.min(8, speed * 0.995);
+  const ev = DV2[ends[ex]];
+  const tx = cx + 0.5 + ev[0]*0.5, tz = cz + 0.5 + ev[1]*0.5;
+  let dx = tx - e.x, dz = tz - e.z; let dl = Math.hypot(dx,dz);
+  if (dl < 1e-4){ dx = ev[0]; dz = ev[1]; dl = 1; }
+  const step = speed * DT; let nx = e.x + dx/dl*step, nz = e.z + dz/dl*step;
+  if (sh==='ns' || sh==='asc_n' || sh==='asc_s') nx = cx + 0.5; if (sh==='ew' || sh==='asc_e' || sh==='asc_w') nz = cz + 0.5;
+  // blocked by a solid block ahead?
+  const ncx = Math.floor(nx), ncz = Math.floor(nz);
+  if ((ncx!==cx || ncz!==cz) && opaqueAt(ncx,cy,ncz) && !isRail(getId(ncx,cy+1,ncz))){ speed = 0; nx = e.x; nz = e.z; }
+  e.px = e.x; e.py = e.y; e.pz = e.z;
+  e.x = nx; e.z = nz;
+  e.y = railHeight(nx, nz, cy);
+  e.vx = dx/dl*speed; e.vz = dz/dl*speed; e.vy = 0; e.dir = [dx/dl, dz/dl];
+  if (speed > 0.5 && Math.random() < speed*0.02) sfx('rail', cx,cy,cz);
+}
+function railHeight(x, z, cy){
+  const cx = Math.floor(x), cz = Math.floor(z);
+  for (const y of [cy, cy+1, cy-1]){ const id = getId(cx,y,cz); if (!isRail(id)) continue; const sh = getSt(cx,y,cz).shape;
+    if (!sh.startsWith('asc_')) return y; const a = RAIL_ENDS[sh][0]; const t = a===E ? x-cx : a===Wd ? cx+1-x : a===S ? z-cz : cz+1-z; return y + clamp(t,0,1); }
+  return cy;
+}
+function dismount(){ const e = P.riding; if (!e) return; P.riding = null; P.x = P.px = e.x; P.z = P.pz = e.z; P.y = P.py = e.y + 1; P.vy = 0; }
+function tickDetectors(){
+  for (const [i,e] of cartCells){ if (KIND[ids[i]]==='drail'){ const st = states.get(i); const [x,y,z] = unIX(i); if (!st.on) { setBlock(x,y,z,ids[i],{...st, on:true, last:gameTime}); } else st.last = gameTime; activeDetectors.add(i); } }
+  for (const i of activeDetectors){ if (KIND[ids[i]]!=='drail'){ activeDetectors.delete(i); continue; } const st = states.get(i); if (st.on && !cartCells.has(i) && gameTime - (st.last||0) >= 20){ const [x,y,z] = unIX(i); setBlock(x,y,z,ids[i],{...st, on:false}); activeDetectors.delete(i); } }
+  cartCells.clear();
+}
+const activeDetectors = new Set();
+
+// ---------- tripwire ----------
+function tickTripwire(ents){
+  if (!beSets.hook.size) return;
+  const occ = new Set();
+  for (const e of ents){ const fy = Math.floor(e.y + 0.01); if (e.y - fy > 0.5) continue; for (let x=Math.floor(e.x-e.hw); x<=Math.floor(e.x+e.hw); x++) for (let z=Math.floor(e.z-e.hw); z<=Math.floor(e.z+e.hw); z++) occ.add(IX(x,fy,z)); }
+  for (const i of beSets.hook){
+    const st = states.get(i); if (!st || ids[i]!==BI.tripwire_hook) continue;
+    const [x,y,z] = unIX(i); const d = opp(st.a); let ok = false, on = false; const strings = [];
+    for (let k=1;k<=41;k++){ const cx=x+DIRS[d][0]*k, cz=z+DIRS[d][2]*k; const id = getId(cx,y,cz);
+      if (id===BI.tripwire){ const ci = IX(cx,y,cz); strings.push(ci); if (occ.has(ci)) on = true; continue; }
+      if (id===BI.tripwire_hook && getSt(cx,y,cz).a===d) ok = true; break; }
+    if (!ok || !strings.length){ ok = strings.length > 0 && ok; on = false; }
+    if (st.on !== on || st.att !== ok){ setBlock(x,y,z,BI.tripwire_hook,{...st, on, att:ok}); sfx(on ? 'click_on' : 'click_off', x,y,z); if (on) vibrate(x+0.5,y+0.5,z+0.5,10); }
+    for (const ci of strings){ const s = states.get(ci); if (s && s.on !== on){ states.set(ci, {...s, on}); const [a,b,c] = unIX(ci); markSecAround(a,b,c); } }
+  }
+}
+
+// ---------- snowballs + target ----------
+function throwSnowball(x,y,z,vx,vy,vz){
+  const e = {type:'proj', x, y, z, px:x, py:y, pz:z, vx, vy, vz, hw:0.12, h:0.25, mob:false, age:0, noPlate:true};
+  const tex = new THREE.CanvasTexture(SPR.snowball); tex.magFilter = THREE.NearestFilter;
+  e.mesh = new THREE.Sprite(new THREE.SpriteMaterial({map:tex})); e.mesh.scale.set(0.3,0.3,0.3); scene.add(e.mesh); entities.push(e); return e;
+}
+function tickProjectile(e){
+  e.age++; if (e.age > 200){ removeEntity(e); return; }
+  const ox = e.x, oy = e.y, oz = e.z;
+  e.vy -= 12*DT; e.vx *= 0.99; e.vy *= 0.99; e.vz *= 0.99;
+  const nx = ox + e.vx*DT, ny = oy + e.vy*DT, nz = oz + e.vz*DT;
+  const steps = Math.ceil(Math.hypot(nx-ox, ny-oy, nz-oz) / 0.05);
+  for (let s=1; s<=steps; s++){
+    const t = s/steps; const px = lerp(ox,nx,t), py = lerp(oy,ny,t), pz = lerp(oz,nz,t);
+    const bx_ = Math.floor(px), by = Math.floor(py), bz = Math.floor(pz);
+    const bs = inB(bx_,by,bz) ? pickBoxes(bx_,by,bz) : (by < GROUND ? [[0,0,0,1,1,1]] : null);
+    if (bs && bs.some(b => px>=bx_+b[0] && px<=bx_+b[3] && py>=by+b[1] && py<=by+b[4] && pz>=bz+b[2] && pz<=bz+b[5])){
+      const qx = lerp(ox,nx,(s-1)/steps), qy = lerp(oy,ny,(s-1)/steps), qz = lerp(oz,nz,(s-1)/steps);
+      let face = UP; if (Math.floor(qx) < bx_) face = Wd; else if (Math.floor(qx) > bx_) face = E; else if (Math.floor(qz) < bz) face = Nn; else if (Math.floor(qz) > bz) face = S; else if (Math.floor(qy) < by) face = DOWN;
+      if (getId(bx_,by,bz)===BI.target) hitTarget(bx_,by,bz,face,[px,py,pz]);
+      for (let k=0;k<8;k++) spawnP(qx,qy,qz,(Math.random()-0.5)*2,Math.random()*2,(Math.random()-0.5)*2,[0.95,0.97,1],0.07,0.4,10);
+      vibrate(qx,qy,qz,2); removeEntity(e); return;
+    }
+  }
+  e.px = ox; e.py = oy; e.pz = oz; e.x = nx; e.y = ny; e.z = nz;
+}
+function hitTarget(x,y,z,face,p){
+  const lx = p[0]-x, ly = p[1]-y, lz = p[2]-z; let u, v;
+  if (face===UP || face===DOWN){ u = lx; v = lz; } else if (face===E || face===Wd){ u = lz; v = ly; } else { u = lx; v = ly; }
+  const r = Math.max(Math.abs(u-0.5), Math.abs(v-0.5)) * 2;
+  const pw = clamp(Math.ceil(15 * (1 - r) + 0.5), 1, 15);
+  const st = getSt(x,y,z); setBlock(x,y,z,BI.target,{...(st||{}), p:pw}); scheduleTick(x,y,z,8); drain(); sfx('target',x,y,z);
+  msg('เป้าได้ไฟ ' + pw);
 }
 // ===== 45-entities.js =====
 // ======================================================================
@@ -1620,6 +1994,7 @@ function moveEntity(e, dx, dy, dz, canStep){
 // ---------- player tick (20 TPS) ----------
 function tickPlayer(){
   P.px = P.x; P.py = P.y; P.pz = P.z;
+  if (P.riding){ const c = P.riding; if (c.dead){ P.riding = null; } else { P.sneak = keys.has('ShiftLeft') || keys.has('ShiftRight'); if (P.sneak){ dismount(); return; } P.x = c.x; P.y = c.y + 0.3; P.z = c.z; P.vx = P.vy = P.vz = 0; P.onGround = true; return; } }
   const fw = input.fw, st = input.st;
   const sinY = Math.sin(P.yaw), cosY = Math.cos(P.yaw);
   let mx = -sinY*fw + cosY*st, mz = -cosY*fw - sinY*st; const ml = Math.hypot(mx,mz); if (ml > 0){ mx/=ml; mz/=ml; }
@@ -1647,8 +2022,9 @@ function tickPlayer(){
   if (P.y < -20){ P.y = GROUND+1; P.vy = 0; }
   // footsteps
   const moved = Math.hypot(P.x-P.px, P.z-P.pz);
-  if (P.onGround && moved > 0.01){ P.stepAcc += moved; if (P.stepAcc > 1.7){ P.stepAcc = 0; const id = getId(Math.floor(P.x), Math.floor(P.y-0.2), Math.floor(P.z)); if (id) sfxStep(B[id].snd); } }
+  if (P.onGround && moved > 0.01){ P.stepAcc += moved; if (P.stepAcc > 1.7){ P.stepAcc = 0; const id = getId(Math.floor(P.x), Math.floor(P.y-0.2), Math.floor(P.z)); if (id) sfxStep(B[id].snd); if (!P.sneak) vibrate(P.x,P.y,P.z,1); } }
   P.walkDist += moved;
+  for (const c of entities){ if (c.type!=='cart' || c.dead) continue; if (Math.abs(c.x-P.x) < c.hw+P.hw && Math.abs(c.z-P.z) < c.hw+P.hw && P.y < c.y+c.h && P.y+P.h > c.y){ c.vx += P.vx*0.15; c.vz += P.vz*0.15; } }
   // sculk-like vibration is not in this phase
 }
 
@@ -1657,21 +2033,21 @@ function primeTNT(x,y,z,fuse){
   const e = {type:'tnt', x:x+0.5, y, z:z+0.5, px:x+0.5, py:y, pz:z+0.5, vx:(Math.random()-0.5)*0.04*TPS, vy:0.2*TPS, vz:(Math.random()-0.5)*0.04*TPS, hw:0.49, h:0.98, fuse, mob:false, all:true};
   e.mesh = new THREE.Mesh(singleBlockGeometry(BI.tnt, null, [1,0]), matEntity); e.mesh.geometry.translate(-0.5,0,-0.5);
   e.flash = new THREE.Mesh(new THREE.BoxGeometry(1.02,1.02,1.02), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.55, depthWrite:false})); e.flash.position.y = 0.5; e.mesh.add(e.flash);
-  scene.add(e.mesh); entities.push(e); sfx('fuse', x,y,z);
+  scene.add(e.mesh); entities.push(e); sfx('fuse', x,y,z); vibrate(x+0.5,y+0.5,z+0.5,10);
 }
 function startFalling(x,y,z,id){
   setBlock(x,y,z,AIR,null);
   const e = {type:'fall', id, x:x+0.5, y, z:z+0.5, px:x+0.5, py:y, pz:z+0.5, vx:0, vy:0, vz:0, hw:0.49, h:0.98, mob:false};
   e.mesh = new THREE.Mesh(singleBlockGeometry(id, null, [1,0]), matEntity); e.mesh.geometry.translate(-0.5,0,-0.5); scene.add(e.mesh); entities.push(e);
 }
-function dropItem(key, x,y,z, vx,vy,vz){
-  const e = {type:'item', key, x, y, z, px:x, py:y, pz:z, vx, vy, vz, hw:0.125, h:0.25, mob:false, age:0};
+function dropItem(key, x,y,z, vx,vy,vz, n=1){
+  const e = {type:'item', key, n, x, y, z, px:x, py:y, pz:z, vx, vy, vz, hw:0.125, h:0.25, mob:false, age:0};
   const tex = new THREE.TextureLoader().load(ICONS[key]); tex.magFilter = THREE.NearestFilter;
   e.mesh = new THREE.Sprite(new THREE.SpriteMaterial({map:tex})); e.mesh.scale.set(0.35,0.35,0.35); scene.add(e.mesh); entities.push(e);
 }
 function removeEntity(e){ scene.remove(e.mesh); e.dead = true; }
 function explode(cx,cy,cz,power){
-  sfx('boom', cx,cy,cz);
+  sfx('boom', cx,cy,cz); vibrate(cx,cy,cz,15);
   for (let i=0;i<40;i++) spawnP(cx+(Math.random()-0.5)*3, cy+(Math.random()-0.2)*2.5, cz+(Math.random()-0.5)*3, (Math.random()-0.5)*4, Math.random()*3, (Math.random()-0.5)*4, [0.85,0.85,0.85].map(v=>v*(0.7+Math.random()*0.3)), 0.4+Math.random()*0.4, 0.9+Math.random()*0.6, -0.5);
   for (let i=0;i<10;i++) spawnP(cx, cy+0.5, cz, (Math.random()-0.5)*8, Math.random()*6, (Math.random()-0.5)*8, [1,0.75,0.3], 0.3, 0.3, 0, 1.2);
   const r = power*0.85;
@@ -1696,6 +2072,8 @@ function tickEntities(){
     } else if (e.type==='fall'){
       e.vy -= 0.04*TPS*TPS*DT; moveEntity(e, 0, e.vy*DT, 0, false); e.vy *= 0.98;
       if (e.onGround){ removeEntity(e); const x = Math.floor(e.x), y = Math.round(e.y), z = Math.floor(e.z); const cur = getId(x,y,z); if (cur===AIR || B[cur].push==='destroy'){ if (cur!==AIR) breakBlock(x,y,z,false); setBlock(x,y,z,e.id,null); sfxPlace(e.id); } }
+    } else if (e.type==='cart'){ tickCart(e);
+    } else if (e.type==='proj'){ tickProjectile(e);
     } else if (e.type==='item'){
       e.age++; e.vy -= 0.04*TPS*TPS*DT; moveEntity(e, e.vx*DT, e.vy*DT, e.vz*DT, false); e.vx *= 0.9; e.vz *= 0.9; e.vy *= 0.98;
       if (e.onGround){ e.vx *= 0.6; e.vz *= 0.6; }
@@ -1703,7 +2081,8 @@ function tickEntities(){
     }
   }
   for (let i=entities.length-1;i>=0;i--) if (entities[i].dead) entities.splice(i,1);
-  tickPlates([P, ...entities]);
+  tickPlates([P, ...entities.filter(e=>!e.noPlate && !e.dead)]);
+  tickDetectors(); tickTripwire([P, ...entities.filter(e=>!e.noPlate && !e.dead)]);
 }
 function pushEntitiesOut(x,y,z,id){
   const bs = blockBoxes(x,y,z); if (!bs) return;
@@ -1732,6 +2111,8 @@ function breakBlock(x,y,z, fx){
   if (d.piston && st.ext){ const f = DIRS[st.f]; if (getId(x+f[0],y+f[1],z+f[2])===HEAD) setBlock(x+f[0],y+f[1],z+f[2],AIR,null); }
   if (id===HEAD){ const f = DIRS[opp(st.f)]; const bid = getId(x+f[0],y+f[1],z+f[2]); if (B[bid].piston) setBlock(x+f[0],y+f[1],z+f[2],AIR,null); }
   if (d.sign) removeSignMesh(IX(x,y,z));
+  if (st && st.inv) for (const it of st.inv) if (it) dropItem(it.k, x+0.5, y+0.5, z+0.5, (Math.random()-0.5)*2, 2, (Math.random()-0.5)*2, it.n);
+  if (fx) vibrate(x+0.5,y+0.5,z+0.5,12);
 }
 
 // ---------- dust model (needs world neighbours) ----------
@@ -1806,6 +2187,10 @@ function sfx(name, x,y,z, extra){
     case 'door': sfxMat('wood', v, extra ? 1.0 : 0.85); osc('triangle', extra ? 300 : 260, extra ? 360 : 200, 0.25, 0.06*v); break;
     case 'iron_door': sfxMat('metal', v, extra ? 0.7 : 0.6); break;
     case 'bulb': osc('sine', 1200, 1500, 0.08, 0.08*v); break;
+    case 'sculk': osc('sine', 300, 900, 0.25, 0.08*v); osc('triangle', 1400, 700, 0.2, 0.04*v); break;
+    case 'throw': noise(0.12, 0.2*v, 'bandpass', 1800, 1, 0, 900); break;
+    case 'target': osc('triangle', 520, 380, 0.12, 0.15*v); noise(0.05, 0.2*v, 'lowpass', 900); break;
+    case 'rail': noise(0.06, 0.12*v, 'bandpass', 2600, 4); osc('square', 1200, 1150, 0.03, 0.02*v); break;
   }
 }
 // instruments by block below (own synth recipes)
@@ -1918,7 +2303,7 @@ let tab = 'redstone', scrollRow = 0, searchText = '';
 const tabsEl = $('tabs'), tabBody = $('tabbody'), tooltip = $('tooltip'), cursorEl = $('cursor');
 function tabItems(){
   if (tab==='search'){ const q = searchText.trim().toLowerCase(); return ITEMS.filter(it => !q || it.th.toLowerCase().includes(q) || it.en.toLowerCase().includes(q) || it.key.includes(q)).map(i=>i.key); }
-  if (tab==='transport') return ITEMS.filter(it => ['slime','honey','sticky_piston','piston','observer','sig_block'].includes(it.key)).map(i=>i.key);
+  if (tab==='transport') return [...ITEMS.filter(it => it.tab==='transport').map(i=>i.key), 'slime','honey','piston','sticky_piston','observer'];
   return ITEMS.filter(it => it.tab === tab).map(i=>i.key);
 }
 function slotHTML(k, attrs){ return `<div class="slot" ${attrs} tabindex="-1">${k ? `<img src="${ICONS[k]}" alt="">` : ''}</div>`; }
@@ -1939,14 +2324,14 @@ function drawInv(){
     const thumbTop = maxScroll > 0 ? scrollRow / maxScroll : 0;
     html += `<div id="gridrow"><div id="cgrid" class="grid9">${vis.join('')}</div><div id="scroll" aria-label="เลื่อนรายการ"><div id="thumb" class="${maxScroll>0?'':'off'}" style="top:calc(${thumbTop} * (${18*5}*var(--u) - 15*var(--u)))"></div></div></div>`;
     if (!items.length) html += `<p id="emptynote">ไม่พบไอเทม</p>`;
-    if (tab==='transport') html += `<p class="lbl" style="margin-top:6px">ราง รถราง ดรอปเปอร์ ดิสเพนเซอร์ และฮอปเปอร์ ยังไม่มีในเวอร์ชันนี้</p>`;
     html += `<div id="invbottom"><div class="grid9">${hotbar.map((k,i)=>slotHTML(k,`data-h="${i}" data-k="${k||''}"`)).join('')}</div>${trashHTML()}</div>`;
     tabBody.dataset.max = maxScroll;
   }
   tabBody.innerHTML = html;
 }
 function trashHTML(){ return `<div><p class="lbl">ทิ้ง</p><div class="slot" data-trash="1" data-tip="ทิ้งไอเทม|Shift+คลิก = ล้างทุกช่อง" title="ทิ้ง"><svg width="70%" height="70%" viewBox="0 0 16 16" style="image-rendering:pixelated" aria-hidden="true"><path fill="#3b3732" d="M3 4h10v1H3zM6 2h4v2H6zM4 5h8v9H4z"/><path fill="#8c877d" d="M6 7h1v5H6zM9 7h1v5H9z"/></svg></div></div>`; }
-function setCursor(k){ cursor = k; if (k){ cursorEl.src = ICONS[k]; cursorEl.classList.remove('hidden'); } else cursorEl.classList.add('hidden'); }
+let cursorN = 0;
+function setCursor(k, n){ cursor = k; cursorN = k ? (n ?? MAXSTACK(k)) : 0; const cc = $('cursorcnt'); if (k){ cursorEl.src = ICONS[k]; cursorEl.classList.remove('hidden'); cc.textContent = cursorN > 1 && contOpen ? cursorN : ''; cc.classList.toggle('hidden', !(cursorN > 1 && contOpen)); } else { cursorEl.classList.add('hidden'); cc.classList.add('hidden'); } }
 function firstEmptyHotbar(){ const i = hotbar.indexOf(null); return i >= 0 ? i : sel; }
 tabsEl.addEventListener('click', e=>{ const b = e.target.closest('.tab'); if (!b) return; tab = b.dataset.tab; scrollRow = 0; drawInv(); if (tab==='search') setTimeout(()=>$('search').focus(), 0); sfx('click_on'); });
 $('search').addEventListener('input', e=>{ searchText = e.target.value; scrollRow = 0; drawInv(); $('search').focus(); });
@@ -1966,7 +2351,7 @@ let dragScroll = false;
 addEventListener('mouseup', ()=>{ dragScroll = false; });
 tabBody.addEventListener('wheel', e=>{ e.preventDefault(); scrollRow += e.deltaY > 0 ? 1 : -1; drawInv(); }, {passive:false});
 addEventListener('mousemove', e=>{
-  if (!cursorEl.classList.contains('hidden')){ cursorEl.style.left = e.clientX + 'px'; cursorEl.style.top = e.clientY + 'px'; }
+  if (!cursorEl.classList.contains('hidden')){ cursorEl.style.left = e.clientX + 'px'; cursorEl.style.top = e.clientY + 'px'; const cc = $('cursorcnt'); cc.style.left = (e.clientX + 2) + 'px'; cc.style.top = (e.clientY) + 'px'; }
   if (dragScroll){ const sc = $('scroll'); if (sc){ const r = sc.getBoundingClientRect(); const max = +tabBody.dataset.max || 0; const nr = clamp(Math.round((e.clientY - r.top) / r.height * max), 0, max); if (nr !== scrollRow){ scrollRow = nr; drawInv(); } } }
   const s = !locked && e.target.closest && e.target.closest('.slot');
   if (s && (s.dataset.k || s.dataset.tip)){
@@ -2001,7 +2386,7 @@ $('importfile').addEventListener('change', async e=>{ const f = e.target.files[0
 document.addEventListener('pointerlockchange', ()=>{
   locked = document.pointerLockElement === canvas;
   if (locked){ $('menu').classList.add('hidden'); $('inv').classList.add('hidden'); invOpen = false; $('btn-resume').textContent = 'กลับเข้าเกม'; }
-  else { keys.clear(); input = {fw:0, st:0, jump:false}; mouseL = mouseR = false; if (!invOpen && !chatOpen && !signOpen) showMenu('m-main'); }
+  else { keys.clear(); input = {fw:0, st:0, jump:false}; mouseL = mouseR = false; if (!invOpen && !chatOpen && !signOpen && !contOpen) showMenu('m-main'); }
   updateHudVis();
 });
 function updateHudVis(){ const on = !hudHidden; $('hud').style.display = on ? '' : 'none'; $('cross').style.display = locked && on && camMode===0 ? '' : 'none'; $('f3l').classList.toggle('hidden', !showF3); $('f3r').classList.toggle('hidden', !showF3); }
@@ -2115,6 +2500,91 @@ function drawPowerNumbers(){
     ov.fillStyle = '#000'; ov.fillText(v, sx+2, sy+2); ov.fillStyle = v>0 ? '#ffd36a' : '#9a9a9a'; ov.fillText(v, sx, sy);
   }
 }
+// ===== 61-container-ui.js =====
+// ======================================================================
+// UI: container windows (chest, hopper, dispenser, dropper) + held item in hand
+// ======================================================================
+let contOpen = null;
+const CONT_COLS = {chest:9, hopper:5, dispenser:3, dropper:3};
+function openContainer(x,y,z){ contOpen = [x,y,z]; drawCont(); $('cont').classList.remove('hidden'); document.exitPointerLock(); sfx('door',x,y,z,true); }
+function closeCont(relock){
+  const at = contOpen; contOpen = null; $('cont').classList.add('hidden'); tooltip.classList.add('hidden');
+  if (cursor){ const i = hotbar.indexOf(null); if (i>=0) hotbar[i] = cursor; setCursor(null); }
+  drawHotbar(); if (at) sfx('door',at[0],at[1],at[2],false);
+  if (relock) lock(); else showMenu('m-main');
+}
+function cslot(it, attrs){ return `<div class="slot" ${attrs}>${it ? `<img src="${ICONS[it.k]}" alt=""><span class="cnt">${it.n>1?it.n:''}</span>` : ''}</div>`; }
+function drawCont(){
+  if (!contOpen) return; const [x,y,z] = contOpen; const id = getId(x,y,z); const st = getSt(x,y,z);
+  if (!st || !st.inv){ closeCont(false); return; }
+  const cols = CONT_COLS[B[id].name] || 9;
+  $('conttitle').textContent = B[id].th + (KIND[id]==='hopper' && st.lock ? ' (ถูกล็อกด้วยไฟ)' : '');
+  const g = $('contgrid'); g.style.display = 'grid'; g.style.gridTemplateColumns = `repeat(${cols}, calc(18*var(--u)))`; g.style.justifyContent = 'center';
+  g.innerHTML = st.inv.map((it,i)=>cslot(it, `data-ci="${i}" data-k="${it?it.k:''}"`)).join('');
+  $('contstore').innerHTML = storage.map((k,i)=>slotHTML(k, `data-s="${i}" data-k="${k||''}"`)).join('');
+  $('conthot').innerHTML = hotbar.map((k,i)=>slotHTML(k, `data-h="${i}" data-k="${k||''}"`)).join('');
+}
+$('cont').addEventListener('mousedown', e=>{
+  const s = e.target.closest('.slot'); if (!s || !contOpen) return; e.preventDefault();
+  const [x,y,z] = contOpen; const st = getSt(x,y,z); if (!st || !st.inv) return; const inv = st.inv;
+  const shift = e.shiftKey, right = e.button===2;
+  if (s.dataset.ci !== undefined){
+    const i = +s.dataset.ci; const it = inv[i];
+    if (shift){ if (it){ hotbar[firstEmptyHotbar()] = it.k; inv[i] = null; } }
+    else if (right){
+      if (cursor){ const max = MAXSTACK(cursor); if (!it){ inv[i] = {k:cursor, n:1}; cursorN--; } else if (it.k===cursor && it.n < max){ it.n++; cursorN--; } if (cursorN <= 0) setCursor(null); else setCursor(cursor, cursorN); }
+      else if (it){ const h = Math.ceil(it.n/2); setCursor(it.k, h); it.n -= h; if (!it.n) inv[i] = null; }
+    } else {
+      if (cursor){ const max = MAXSTACK(cursor);
+        if (!it){ inv[i] = {k:cursor, n:Math.min(cursorN, max)}; setCursor(null); }
+        else if (it.k===cursor){ const a = Math.min(max - it.n, cursorN); it.n += a; const left = cursorN - a; if (left > 0) setCursor(cursor, left); else setCursor(null); }
+        else { const old = {...it}; inv[i] = {k:cursor, n:Math.min(cursorN, max)}; setCursor(old.k, old.n); }
+      } else if (it){ setCursor(it.k, it.n); inv[i] = null; }
+    }
+    invChanged(x,y,z); drawCont(); drawHotbar(); return;
+  }
+  const arr = s.dataset.h !== undefined ? hotbar : storage; const idx = +(s.dataset.h ?? s.dataset.s);
+  if (shift){ if (arr[idx]){ invInsert(inv, arr[idx], MAXSTACK(arr[idx])); invChanged(x,y,z); } drawCont(); return; }
+  const prev = arr[idx]; arr[idx] = cursor; setCursor(prev); drawCont(); drawHotbar();
+});
+$('cont').addEventListener('contextmenu', e=>e.preventDefault());
+
+// ---------- held item ----------
+const handScene = new THREE.Scene();
+const handCam = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.01, 10);
+const handGroup = new THREE.Group(); handScene.add(handGroup);
+const armMat = new THREE.MeshBasicMaterial({color:0xe0b48a});
+const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.62,0.16), armMat); arm.position.set(0.5,-0.55,-0.55); arm.rotation.set(-1.0,0.15,0.25); handGroup.add(arm);
+let handItem = null, handKey = undefined, handSwing = 0;
+const spriteMat = new THREE.MeshBasicMaterial({transparent:true, alphaTest:0.5, side:THREE.DoubleSide});
+function setHandItem(key){
+  if (key === handKey) return; handKey = key;
+  if (handItem){ handGroup.remove(handItem); if (handItem.geometry) handItem.geometry.dispose(); handItem = null; }
+  if (!key) { arm.visible = true; return; }
+  const it = ITEM_BY[key];
+  if (it.sprite){
+    const tex = new THREE.CanvasTexture(SPR[it.sprite]); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3,0.3), spriteMat.clone()); m.material.map = tex;
+    m.position.set(0.48,-0.36,-0.8); m.rotation.set(0.05,-0.45,0.1); handItem = m;
+  } else {
+    let st = defaultState(it.block); if (st && 'f' in st && B[it.block].piston) st.f = UP;
+    const g = singleBlockGeometry(it.block, st, [1,0]); g.translate(-0.5,-0.5,-0.5);
+    const m = new THREE.Mesh(g, matEntity); m.scale.setScalar(0.26); m.position.set(0.48,-0.4,-0.78); m.rotation.set(0.15,0.75,0); handItem = m;
+  }
+  handGroup.add(handItem); arm.visible = !it.sprite;
+}
+function renderHand(dt, moving){
+  setHandItem(hotbar[sel] || null);
+  handSwing = Math.max(0, handSwing - dt*5);
+  const sw = Math.sin(handSwing*Math.PI);
+  const bob = moving ? Math.sin(P.walkDist*6)*0.02 : 0;
+  handGroup.position.set(-sw*0.15, bob - sw*0.12, -sw*0.1); handGroup.rotation.set(-sw*0.6, sw*0.3, 0);
+  const L = lightAt(Math.floor(P.x), Math.floor(P.y+1.2), Math.floor(P.z));
+  const b = Math.max(L[0]/15*UNI.uDay.value, L[1]/15, 0.08);
+  armMat.color.setRGB(0.88*b, 0.70*b, 0.54*b); if (handItem && handItem.material !== matEntity) handItem.material.color.setRGB(b,b,b);
+  renderer.autoClear = false; renderer.clearDepth(); renderer.render(handScene, handCam); renderer.autoClear = true;
+}
+addEventListener('resize', ()=>{ handCam.aspect = innerWidth/innerHeight; handCam.updateProjectionMatrix(); });
 // ===== 70-main.js =====
 // ======================================================================
 // Interaction, Input, Save, Example worlds, Main loop
@@ -2168,6 +2638,13 @@ function raycast(maxD=6){
   return null;
 }
 
+function hitDist(h){ const o = eyePos(); return Math.hypot(h.point[0]-o[0], h.point[1]-o[1], h.point[2]-o[2]); }
+function rayEntity(maxD){
+  const o = eyePos(); const v = lookVec(); const d = [v.x,v.y,v.z]; let best = null;
+  for (const e of entities){ if (e.type!=='cart' || e.dead || e===P.riding) continue; const h = rayBox(o, d, [e.x-e.hw, e.y, e.z-e.hw, e.x+e.hw, e.y+e.h, e.z+e.hw]); if (h && h.t <= maxD && (!best || h.t < best.t)) best = {t:h.t, e}; }
+  return best;
+}
+
 // ---------- undo ----------
 const undoStack = [];
 function pushUndo(rec){ if (rec.length){ undoStack.push(rec); if (undoStack.length > 200) undoStack.shift(); } }
@@ -2186,6 +2663,8 @@ function playerIntersects(x,y,z,id,st){
 }
 function place(hit, key){
   if (!key) return false;
+  if (key==='minecart_item'){ if (B[getId(hit.x,hit.y,hit.z)].rail){ spawnCart(hit.x,hit.y,hit.z); sfx('rail',hit.x,hit.y,hit.z); return true; } return false; }
+  if (key==='snowball_item') return false;
   if (key==='igniter_item'){ if (KIND[getId(hit.x,hit.y,hit.z)]==='tnt'){ pushUndo([snap(hit.x,hit.y,hit.z)]); setBlock(hit.x,hit.y,hit.z,AIR,null); primeTNT(hit.x,hit.y,hit.z,80); drain(); return true; } return false; }
   const id = BI[key]; const def = B[id];
   // slab onto slab of the same kind -> full block
@@ -2213,12 +2692,14 @@ function place(hit, key){
   if (!supported(x,y,z,id,st || {})) return false;
   if (playerIntersects(x,y,z,id,st)) return false;
   pushUndo([snap(x,y,z)]);
-  setBlock(x,y,z,id,st); sfxPlace(id); drain();
+  setBlock(x,y,z,id,st); sfxPlace(id); vibrate(x+0.5,y+0.5,z+0.5,13); drain();
   if (def.sign) openSign(IX(x,y,z));
   return true;
 }
 function use(hit){
   const {x,y,z} = hit; const id = getId(x,y,z); const st = getSt(x,y,z); const d = B[id]; const k = KIND[id];
+  if (isContainer(id)){ openContainer(x,y,z); return true; }
+  if (['lever','button','door','trap','gate','note','bell'].includes(k)) vibrate(x+0.5,y+0.5,z+0.5,10);
   if (k==='lever'){ setBlock(x,y,z,id,{...st, on:!st.on}); sfx('lever',x,y,z,!st.on); drain(); return true; }
   if (k==='button'){ if (!st.on){ setBlock(x,y,z,id,{...st, on:true}); scheduleTick(x,y,z,d.pressLen); sfx('click_on',x,y,z); drain(); } return true; }
   if (k==='repeater'){ setBlock(x,y,z,id,{...st, d: st.d%4+1}); sfx('click_on',x,y,z); drain(); return true; }
@@ -2251,7 +2732,7 @@ function pickBlock(hit){
 
 // ---------- input ----------
 let mouseL = false, mouseR = false, actCool = 0, lastSpace = 0, lastW = 0;
-canvas.addEventListener('click', ()=>{ if (!locked && !invOpen && !chatOpen && !signOpen) lock(); });
+canvas.addEventListener('click', ()=>{ if (!locked && !invOpen && !chatOpen && !signOpen && !contOpen) lock(); });
 document.addEventListener('mousemove', e=>{ if (!locked) return; const s = 0.0022 * settings.sens/100; P.yaw -= e.movementX*s; P.pitch = clamp(P.pitch - e.movementY*s, -1.57, 1.57); });
 document.addEventListener('mousedown', e=>{
   if (!locked) return; audio();
@@ -2264,6 +2745,7 @@ document.addEventListener('contextmenu', e=>e.preventDefault());
 document.addEventListener('wheel', e=>{ if (locked) selectSlot(sel + (e.deltaY > 0 ? 1 : -1)); }, {passive:true});
 document.addEventListener('keydown', e=>{
   if (chatOpen || signOpen) return;
+  if (contOpen){ if (e.code==='KeyE'){ e.preventDefault(); closeCont(true); } else if (e.code==='Escape') closeCont(false); return; }
   if (invOpen){
     if (e.target === $('search') && e.code !== 'Escape') return;
     if (e.code==='KeyE'){ e.preventDefault(); closeInv(true); } else if (e.code==='Escape'){ closeInv(false); }
@@ -2319,10 +2801,10 @@ function clearRuntime(){
   for (const e of entities) scene.remove(e.mesh); entities.length = 0;
   for (const v of [...movingVisuals]) removeMoveVisual(v);
   for (const i of [...signMeshes.keys()]) removeSignMesh(i);
-  undoStack.length = 0;
+  undoStack.length = 0; pendingVib.length = 0; activeDetectors.clear(); P.riding = null;
 }
 function fillBase(){ ids.fill(AIR); states.clear(); for (let y=0;y<GROUND;y++){ const b = baseId(y); for (let z=0;z<W;z++) for (let x=0;x<W;x++) ids[IX(x,y,z)] = b; } }
-function finishLoad(){ relightAll(); for (let i=0;i<NSX*NSX*NSY;i++) secDirty.add(i); for (const [i,st] of states) if (B[ids[i]].sign) updateSignMesh(i); worldDirty = true; }
+function finishLoad(){ rebuildBeSets(); relightAll(); for (let i=0;i<NSX*NSX*NSY;i++) secDirty.add(i); for (const [i,st] of states) if (B[ids[i]].sign) updateSignMesh(i); worldDirty = true; }
 function applySave(j){
   if (!j || j.game!=='glowwire' || !Array.isArray(j.blocks)) throw new Error('bad save');
   clearRuntime(); fillBase();
@@ -2404,8 +2886,44 @@ const DEMOS = {
     W_(73,G,62,'oak_plate'); W_(73,G,63,'bell',{f:S});
     W_(76,G,62,'light_plate'); W_(77,G,62,'dust'); W_(78,G,62,'lamp');
     sign(70,G,60,['แผ่นเหยียบ','ประตูเหล็ก / ระฆัง / โคม']);
+    // ---------- phase 3 demos (z 72 and beyond) ----------
+    const carts = (n) => { const inv = Array(9).fill(null); for (let i=0;i<n;i++) inv[i] = {k:'minecart_item', n:1}; return inv; };
+    // 14. comparator counter: each press moves one minecart from the dropper into a locked hopper
+    W_(29,G,72,'stone'); W_(29,G+1,72,'stone_button',{a:DOWN, f:E}); W_(30,G,72,'dropper',{f:E, inv:carts(5)});
+    W_(31,G,72,'hopper',{f:DOWN, lock:true}); W_(31,G,73,'sig_block'); W_(32,G,72,'comparator',{f:E});
+    for (let x=33;x<=47;x++) W_(x,G,72,'dust'); W_(48,G,72,'lamp');
+    sign(29,G,74,['ตัวนับ (comparator)','กดปุ่ม 1 ครั้ง = ของ 1 ชิ้น','ไฟวิ่งไกลขึ้นทีละ 3']);
+    // 15. rail line: powered start, hill, booster, detector rail -> lamp
+    W_(50,G,76,'stone'); W_(71,G,76,'stone'); W_(58,G,76,'stone');
+    for (let x=51;x<=70;x++){ if (x===58) { W_(58,G+1,76,'rail'); continue; } const t = (x<=53 || x===61) ? 'powered_rail' : x===65 ? 'detector_rail' : 'rail'; W_(x,G,76,t); if (t==='powered_rail') W_(x,G-1,76,'sig_block'); }
+    W_(65,G,77,'lamp');
+    sign(51,G,78,['รถราง','ราง + รางเร่ง + รางตรวจจับ','คลิกขวาที่รถเพื่อนั่ง']);
+    // 16. tripwire -> lamp
+    W_(79,G,76,'stone'); W_(80,G,76,'tripwire_hook',{a:Wd}); for (let x=81;x<=83;x++) W_(x,G,76,'tripwire'); W_(84,G,76,'tripwire_hook',{a:E}); W_(85,G,76,'stone'); W_(78,G,76,'lamp');
+    sign(81,G,78,['สายสะดุด','เดินข้ามเส้นด้าย']);
+    // 17. sculk sensor -> lamp
+    W_(90,G,76,'sculk_sensor'); W_(91,G,76,'lamp');
+    sign(90,G,78,['เซ็นเซอร์สั่นสะเทือน','เดินใกล้ๆ หรือวาง/ทุบบล็อก']);
+    // 18. hopper into chest, comparator reads the chest
+    W_(60,G,84,'chest',{f:Nn, inv:[{k:'stone',n:64},{k:'planks_oak',n:64},{k:'glass',n:32}, ...Array(24).fill(null)]}); W_(60,G+1,84,'hopper',{f:DOWN});
+    W_(61,G,84,'comparator',{f:E}); W_(62,G,84,'dust'); W_(63,G,84,'dust'); W_(64,G,84,'lamp');
+    sign(60,G,86,['ฮอปเปอร์ลงหีบ','กด Q โยนของใส่ฮอปเปอร์']);
+    // 19. dispenser shoots snowballs at a target
+    W_(70,G,84,'stone'); W_(70,G+1,84,'dispenser',{f:E, inv:[{k:'snowball_item',n:16}, ...Array(8).fill(null)]}); W_(70,G+2,84,'stone_button',{a:DOWN, f:E});
+    W_(78,G,84,'stone'); W_(78,G+1,84,'target'); W_(79,G,84,'stone'); W_(79,G+1,84,'dust'); W_(80,G,84,'stone'); W_(80,G+1,84,'lamp');
+    sign(71,G,86,['ดิสเพนเซอร์ยิงเป้า','กดปุ่มบนดิสเพนเซอร์','หรือปาก้อนหิมะเอง']);
+    // 20. TNT cannon (obsidian barrel). The propellant dispenser fires first; the side dispenser drops the projectile ~1.5 s later
+    const cz2 = 90; const tnt = n => { const inv = Array(9).fill(null); inv[0] = {k:'tnt', n}; return inv; };
+    for (let x=40;x<=42;x++) for (let z=cz2-1;z<=cz2+1;z++) W_(x,G-1,z,'obsidian');
+    W_(41,G,cz2-1,'obsidian'); W_(41,G,cz2+1,'obsidian'); W_(42,G,cz2+1,'obsidian'); W_(42,G,cz2-1,'obsidian'); W_(42,G,cz2,'obsidian'); W_(42,G+1,cz2+1,'obsidian');
+    W_(39,G,cz2,'stone'); W_(39,G+1,cz2,'stone_button',{a:DOWN, f:E}); W_(40,G,cz2,'dispenser',{f:E, inv:tnt(16)});
+    W_(42,G+1,cz2-1,'dispenser',{f:S, inv:tnt(16)});
+    for (const z of [cz2-1,cz2-2,cz2-3]){ W_(39,G,z,'stone'); W_(39,G+1,z,'dust'); }
+    for (const x of [40,41,42]) W_(x,G,cz2-3,'stone'); W_(42,G,cz2-2,'stone');
+    W_(40,G+1,cz2-3,'repeater',{f:E, d:4}); W_(41,G+1,cz2-3,'repeater',{f:E, d:4}); W_(42,G+1,cz2-3,'dust'); W_(42,G+1,cz2-2,'repeater',{f:S, d:4});
+    sign(38,G,cz2+2,['ปืน TNT','กดปุ่มแล้วถอยไป','ยิงไปทาง +X']);
     Object.assign(P, {x:56.5, y:G, z:32.5, px:56.5, py:G, pz:32.5, yaw:Math.PI, pitch:-0.25});
-  }, after(){ scheduleTick(60,G,40,2); }},
+  }, after(){ scheduleTick(60,G,40,2); spawnCart(51,G,76); }},
   flat: {th:'โลกแบนว่างๆ', build(){ Object.assign(P, {x:64.5, y:G, z:64.5, px:64.5, py:G, pz:64.5, yaw:0, pitch:-0.2}); }},
 };
 // slime flying machine heading +x (layout found by simulating every 6-block arrangement in this engine)
@@ -2474,14 +2992,17 @@ function frame(now){
   accP += dtMs; let pn = 0;
   while (accP >= TICK && pn < 5){
     readInput(); if (locked) tickPlayer(); else { P.px = P.x; P.py = P.y; P.pz = P.z; }
-    if (locked){ actCool--; const h = raycast();
-      if (h && actCool <= 0){ if (mouseL){ breakAt(h); actCool = 5; } else if (mouseR){ const sneak = P.sneak; if (sneak || !use(h)) place(h, hotbar[sel]); actCool = 4; const k = KIND[getId(h.x,h.y,h.z)]; if (!sneak && ['lever','button','repeater','comparator','note','door','trap','gate','daylight','dust'].includes(k)) mouseR = false; } } }
+    if (locked){ actCool--; const h = raycast(); const eh = rayEntity(6);
+      if (eh && actCool <= 0 && (!h || eh.t < hitDist(h)) && (mouseL || mouseR)){ if (mouseL){ removeEntity(eh.e); sfxMat('metal',1,1); } else if (!P.riding){ P.riding = eh.e; mouseR = false; } actCool = 5; handSwing = 1; }
+      else if (mouseR && actCool <= 0 && hotbar[sel]==='snowball_item'){ const o = eyePos(), v = lookVec(); throwSnowball(o[0]+v.x*0.4, o[1]+v.y*0.4-0.1, o[2]+v.z*0.4, v.x*30, v.y*30, v.z*30); sfx('throw'); actCool = 4; handSwing = 1; }
+      else if (h && actCool <= 0){ if (mouseL || mouseR) handSwing = 1; if (mouseL){ breakAt(h); actCool = 5; } else if (mouseR){ const sneak = P.sneak; if (sneak || !use(h)) place(h, hotbar[sel]); actCool = 4; const k = KIND[getId(h.x,h.y,h.z)]; if (!sneak && ['lever','button','repeater','comparator','note','door','trap','gate','daylight','dust'].includes(k)) mouseR = false; } } }
     accP -= TICK; pn++;
   }
   if (pn >= 5) accP = 0;
   const a = accP / TICK, ae = tickFrozen ? 0 : clamp(accT / TICK, 0, 1);
   eyeH = lerp(eyeH, P.sneak && !P.fly ? 1.27 : 1.62, 0.3);
-  const ex = lerp(P.px, P.x, a), ey = lerp(P.py, P.y, a) + eyeH, ez = lerp(P.pz, P.z, a);
+  let ex = lerp(P.px, P.x, a), ey = lerp(P.py, P.y, a) + eyeH, ez = lerp(P.pz, P.z, a);
+  if (P.riding){ const c = P.riding; ex = lerp(c.px,c.x,ae); ey = lerp(c.py,c.y,ae) + 0.3 + eyeH; ez = lerp(c.pz,c.z,ae); }
   // camera
   const lv = lookVec();
   if (camMode===0){ camera.position.set(ex, ey, ez); camera.rotation.set(P.pitch, P.yaw, 0); }
@@ -2492,7 +3013,7 @@ function frame(now){
   processLight(); rebuildSections(7);
   updateSky(); skyMesh.position.copy(camera.position); celestial.position.copy(camera.position);
   const span = clouds.userData.span; clouds.position.x = ((now*0.0016) % span) - span/2 + 64; clouds.position.z = -span/2 + 64;
-  for (const e of entities){ e.mesh.position.set(lerp(e.px,e.x,ae), lerp(e.py,e.y,ae), lerp(e.pz,e.z,ae)); if (e.type==='tnt') e.flash.visible = Math.floor(e.fuse/4)%2===0; if (e.type==='item') e.mesh.position.y += 0.15 + Math.sin(now/400)*0.05; }
+  for (const e of entities){ e.mesh.position.set(lerp(e.px,e.x,ae), lerp(e.py,e.y,ae), lerp(e.pz,e.z,ae)); if (e.type==='tnt') e.flash.visible = Math.floor(e.fuse/4)%2===0; if (e.type==='item') e.mesh.position.y += 0.15 + Math.sin(now/400)*0.05; if (e.type==='cart') e.mesh.rotation.y = Math.atan2(e.dir[0], e.dir[1]); }
   for (const v of movingVisuals){ const t = clamp((gameTime - v.t0 + ae)/2, 0, 1); v.mesh.position.set(v.x + v.md[0]*t, v.y + v.md[1]*t, v.z + v.md[2]*t); }
   ambientParticles(dt); updateParticles(dt);
   // target outline
@@ -2500,6 +3021,7 @@ function frame(now){
   if (hit && !hudHidden){ const b = hit.box; outline.visible = true; outline.position.set(hit.x+(b[0]+b[3])/2, hit.y+(b[1]+b[4])/2, hit.z+(b[2]+b[5])/2); outline.scale.set(b[3]-b[0]+0.004, Math.max(b[4]-b[1],0.01)+0.004, b[5]-b[2]+0.004); }
   else outline.visible = false;
   renderFrame(settings.bloom);
+  if (camMode===0 && !hudHidden && locked) renderHand(dt, Math.hypot(P.vx,P.vz) > 0.5 && P.onGround);
   drawPowerNumbers();
   fpsN++; fpsT += dt; tpsT += dt; if (fpsT >= 0.5){ fps = Math.round(fpsN/fpsT); fpsN = 0; fpsT = 0; } if (tpsT >= 1){ tps = tpsCount; tpsCount = 0; tpsT = 0; }
   if (showF3) drawF3(hit);
@@ -2516,7 +3038,7 @@ function init(){
   if ('ontouchstart' in window && !matchMedia('(pointer:fine)').matches) msg('เกมนี้ต้องใช้เมาส์และคีย์บอร์ด');
 }
 document.fonts.ready.then(()=>{ init(); requestAnimationFrame(frame); });
-window.__gw = {get locked(){return locked;}, set locked(v){locked=v;}, get tickFrozen(){return tickFrozen;}, set tickFrozen(v){tickFrozen=v;}, B, BI, getId, getSt, setBlock, drain, gameTick, P, raycast, place, use, breakAt, loadDemo, newWorld, runCommand, received, blockPower, states, ids, IX, get gameTime(){return gameTime;}, get timeOfDay(){return timeOfDay;}, set timeOfDay(v){timeOfDay=v;}, entities, settings, keys, tickPlayer, input, readInput, skyL, blkL, scheduleTick, hotbar, openInv, drawInv, W_, settleAll, clearRuntime, fillBase, finishLoad, resolvePush, secDirty, rebuildSections, renderFrame};
+window.__gw = {openContainer, spawnCart, selectSlot, get locked(){return locked;}, set locked(v){locked=v;}, get tickFrozen(){return tickFrozen;}, set tickFrozen(v){tickFrozen=v;}, B, BI, getId, getSt, setBlock, drain, gameTick, P, raycast, place, use, breakAt, loadDemo, newWorld, runCommand, received, blockPower, states, ids, IX, get gameTime(){return gameTime;}, get timeOfDay(){return timeOfDay;}, set timeOfDay(v){timeOfDay=v;}, entities, settings, keys, tickPlayer, input, readInput, skyL, blkL, scheduleTick, hotbar, openInv, drawInv, W_, settleAll, clearRuntime, fillBase, finishLoad, resolvePush, secDirty, rebuildSections, renderFrame};
 </script>
 <script>
 window.addEventListener('error', e => {

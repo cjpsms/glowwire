@@ -29,6 +29,7 @@ function setRaw(x,y,z,id,st){
   const i = IX(x,y,z); const oid = ids[i], ost = states.get(i);
   ids[i] = id; if (st) states.set(i, st); else states.delete(i);
   markSecAround(x,y,z); worldDirty = true;
+  onRawSet(i, id);
   const ol = blockLight(oid, ost), nl = blockLight(id, st);
   if (isOpaque[oid] !== isOpaque[id]) queueLight(x,y,z,true);
   else if (ol !== nl) queueLight(x,y,z,false);
@@ -169,6 +170,7 @@ function emitModel(out, x,y,z, id, st, fixedLight){
     const M = b.m; if (M) _nm3.getNormalMatrix(M);
     const tint = b.tint || [1,1,1], emit = b.emit || 0;
     for (let d=0; d<6; d++){
+      if (b.faces==='updown' && d!==2 && d!==3) continue;
       const f = FACE[d];
       const vs = []; const uvs = [];
       for (const c of f.c){

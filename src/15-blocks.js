@@ -206,8 +206,7 @@ reg('item_frame', {th:'กรอบรูป', en:'Item Frame', tab:'color', sha
   needs:'attach', place: c => (c.face===UP||c.face===DOWN) ? null : {a:opp(c.face)}, state:()=>({a:Nn}),
   model: st => withM([bx(2,2,15,14,14,16,{s:'frame', n:'frame', side:'planks_oak'})], rotH(opp(st.a)))});
 
-finalizeRegistry();
-const AIR = BI.air, MOVING = BI.moving;
+
 
 // ---------------- helpers about blocks ----------------
 function defaultState(id){ const d = B[id]; return d.state ? d.state() : null; }

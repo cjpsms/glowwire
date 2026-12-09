@@ -54,6 +54,8 @@ input{font:inherit}
   box-shadow:inset var(--u) var(--u) 0 var(--slot-lo),inset calc(-1*var(--u)) calc(-1*var(--u)) 0 var(--slot-hi);cursor:pointer}
 .slot img{width:calc(16*var(--u));height:calc(16*var(--u));image-rendering:pixelated;pointer-events:none}
 .slot:hover:after{content:"";position:absolute;inset:var(--u);background:#ffffff80}
+.slot .cnt{position:absolute;right:calc(1*var(--u));bottom:0;font-size:calc(7*var(--u));color:#fff;text-shadow:var(--u) var(--u) 0 #3a3a3a;pointer-events:none}
+#cursorcnt{position:fixed;pointer-events:none;z-index:61;font-size:calc(7*var(--u));color:#fff;text-shadow:var(--u) var(--u) 0 #3a3a3a}
 .slot.trash{background:#8c877d url("") center/70% no-repeat}
 .grid9{display:grid;grid-template-columns:repeat(9,calc(18*var(--u)))}
 
@@ -187,6 +189,15 @@ input{font:inherit}
   </div>
 </div>
 
+<div id="cont" class="overlay hidden" role="dialog" aria-label="ภาชนะ">
+  <div class="win">
+    <p class="lbl" id="conttitle"></p>
+    <div id="contgrid"></div>
+    <p class="lbl" style="margin-top:calc(4*var(--u))">ช่องเก็บของ (คลิกขวา = วางทีละชิ้น · Shift+คลิก = ย้ายทั้งกอง)</p>
+    <div id="contstore" class="grid9"></div>
+    <div id="conthot" class="grid9" style="margin-top:calc(3*var(--u))"></div>
+  </div>
+</div>
 <div id="signdlg" class="overlay hidden" role="dialog" aria-label="เขียนป้าย">
   <div class="win">
     <div class="lbl">เขียนป้าย (Enter = เสร็จ)</div>
@@ -195,7 +206,7 @@ input{font:inherit}
   </div>
 </div>
 <div id="tooltip" class="hidden"></div>
-<img id="cursor" class="hidden" alt="">
+<img id="cursor" class="hidden" alt=""><span id="cursorcnt" class="hidden"></span>
 <input type="file" id="importfile" accept=".json,application/json" class="hidden">
 <div id="loading">กำลังสร้างโลก...</div>
 <div id="err" class="hidden" role="alert"></div>

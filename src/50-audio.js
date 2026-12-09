@@ -50,6 +50,10 @@ function sfx(name, x,y,z, extra){
     case 'door': sfxMat('wood', v, extra ? 1.0 : 0.85); osc('triangle', extra ? 300 : 260, extra ? 360 : 200, 0.25, 0.06*v); break;
     case 'iron_door': sfxMat('metal', v, extra ? 0.7 : 0.6); break;
     case 'bulb': osc('sine', 1200, 1500, 0.08, 0.08*v); break;
+    case 'sculk': osc('sine', 300, 900, 0.25, 0.08*v); osc('triangle', 1400, 700, 0.2, 0.04*v); break;
+    case 'throw': noise(0.12, 0.2*v, 'bandpass', 1800, 1, 0, 900); break;
+    case 'target': osc('triangle', 520, 380, 0.12, 0.15*v); noise(0.05, 0.2*v, 'lowpass', 900); break;
+    case 'rail': noise(0.06, 0.12*v, 'bandpass', 2600, 4); osc('square', 1200, 1150, 0.03, 0.02*v); break;
   }
 }
 // instruments by block below (own synth recipes)
