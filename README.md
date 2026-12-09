@@ -49,4 +49,4 @@ python3 -m http.server 4040 --directory .
 
 ## License
 
-[0BSD](LICENSE)
+[MIT](LICENSE)
