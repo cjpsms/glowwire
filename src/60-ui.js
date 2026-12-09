@@ -6,6 +6,7 @@ const settings = Object.assign({fov:70, sens:100, gui:3, rd:8, vol:70, gam:50, c
   (()=>{ try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch(e){ return {}; } })());
 let timeOfDay = 1000, dayCycle = settings.cycle;
 function saveSettings(){ try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch(e){} }
+document.documentElement.style.setProperty("--stone", `linear-gradient(rgba(28,26,23,.5),rgba(28,26,23,.5)), url(${TILES.stone.c.toDataURL()})`);
 function applySettings(){
   camera.fov = settings.fov; camera.updateProjectionMatrix();
   document.documentElement.style.setProperty('--u', settings.gui + 'px');

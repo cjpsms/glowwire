@@ -87,7 +87,7 @@ input{font:inherit}
 
 /* stone buttons + menu */
 .mcb{min-width:calc(150*var(--u));height:calc(20*var(--u));border:var(--u) solid #000;color:#fff;font-size:calc(7.5*var(--u));
-  text-shadow:var(--u) var(--u) 0 #333;background:var(--btn) var(--stone) center/calc(32*var(--u)) repeat;image-rendering:pixelated;
+  text-shadow:var(--u) var(--u) 0 #333;background-color:var(--btn);background-image:var(--stone,none);background-size:calc(32*var(--u));background-position:center;image-rendering:pixelated;
   box-shadow:inset var(--u) var(--u) 0 var(--btn-hi),inset calc(-1*var(--u)) calc(-2*var(--u)) 0 var(--btn-lo);padding:0 calc(4*var(--u))}
 .mcb:hover{border-color:#fff;color:#fffbd0}
 .mcb:active{box-shadow:inset var(--u) var(--u) 0 var(--btn-lo)}
@@ -2427,6 +2427,7 @@ const settings = Object.assign({fov:70, sens:100, gui:3, rd:8, vol:70, gam:50, c
   (()=>{ try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch(e){ return {}; } })());
 let timeOfDay = 1000, dayCycle = settings.cycle;
 function saveSettings(){ try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch(e){} }
+document.documentElement.style.setProperty("--stone", `linear-gradient(rgba(28,26,23,.5),rgba(28,26,23,.5)), url(${TILES.stone.c.toDataURL()})`);
 function applySettings(){
   camera.fov = settings.fov; camera.updateProjectionMatrix();
   document.documentElement.style.setProperty('--u', settings.gui + 'px');
