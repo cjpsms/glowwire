@@ -127,9 +127,11 @@ function explode(cx,cy,cz,power){
       const d = Math.hypot(x+0.5-cx, y+0.5-cy, z+0.5-cz); if (d > r*(0.7+Math.random()*0.45)) continue;
       if (B[id].push==='block' || id===BI.obsidian || id===BI.bedrock) continue;
       if (B[id].tnt){ setBlock(x,y,z,AIR,null); primeTNT(x,y,z, 10 + Math.floor(Math.random()*20)); continue; }
+      if (B[id].name==='item_frame') removeFrameMesh(IX(x,y,z));
       breakBlock(x,y,z,false);
     }
   }
+  for (const e of entities) if (e.type==='cart' && e.kind==='tnt' && !e.fuse && !e.dead && Math.hypot(e.x-cx,e.y-cy,e.z-cz) < r*2) e.fuse = 10 + Math.floor(Math.random()*20);
   for (const e of [P, ...entities]){ const dx = e.x-cx, dy = e.y+e.h/2-cy, dz = e.z-cz; const d = Math.hypot(dx,dy,dz); if (d < r*2 && d > 0.01){ const f = (1 - d/(r*2)) * 22; e.vx += dx/d*f; e.vy += dy/d*f*0.8 + 3; e.vz += dz/d*f; if (e===P) P.onGround = false; } }
 }
 function tickEntities(){
@@ -142,7 +144,7 @@ function tickEntities(){
     } else if (e.type==='fall'){
       e.vy -= 0.04*TPS*TPS*DT; moveEntity(e, 0, e.vy*DT, 0, false); e.vy *= 0.98;
       if (e.onGround){ removeEntity(e); const x = Math.floor(e.x), y = Math.round(e.y), z = Math.floor(e.z); const cur = getId(x,y,z); if (cur===AIR || B[cur].push==='destroy'){ if (cur!==AIR) breakBlock(x,y,z,false); setBlock(x,y,z,e.id,null); sfxPlace(e.id); } }
-    } else if (e.type==='cart'){ tickCart(e);
+    } else if (e.type==='cart'){ tickCart(e); tickCartExtra(e);
     } else if (e.type==='proj'){ tickProjectile(e);
     } else if (e.type==='item'){
       e.age++; e.vy -= 0.04*TPS*TPS*DT; moveEntity(e, e.vx*DT, e.vy*DT, e.vz*DT, false); e.vx *= 0.9; e.vz *= 0.9; e.vy *= 0.98;
@@ -181,6 +183,9 @@ function breakBlock(x,y,z, fx){
   if (d.piston && st.ext){ const f = DIRS[st.f]; if (getId(x+f[0],y+f[1],z+f[2])===HEAD) setBlock(x+f[0],y+f[1],z+f[2],AIR,null); }
   if (id===HEAD){ const f = DIRS[opp(st.f)]; const bid = getId(x+f[0],y+f[1],z+f[2]); if (B[bid].piston) setBlock(x+f[0],y+f[1],z+f[2],AIR,null); }
   if (d.sign) removeSignMesh(IX(x,y,z));
+  if (id===BI.item_frame){ removeFrameMesh(IX(x,y,z)); if (st && st.item) dropItem(st.item, x+0.5, y+0.5, z+0.5, 0, 1, 0); }
+  if (id===BI.tripwire) for (const hi of beSets.hook){ const [hx,hy,hz] = unIX(hi); if (hy===y && (hx===x || hz===z) && Math.abs(hx-x)+Math.abs(hz-z) <= 41){ const hs = states.get(hi); if (hs) hs.pulse = gameTime + 10; } }
+  if (id===BI.chest){ const pr = st && st.pair >= 0 && DIRS[st.pair] ? [x+DIRS[st.pair][0], y, z+DIRS[st.pair][2]] : null; if (pr && getId(...pr)===BI.chest) setBlock(pr[0],pr[1],pr[2],BI.chest,{...getSt(...pr), pair:-1}); }
   if (st && st.inv) for (const it of st.inv) if (it) dropItem(it.k, x+0.5, y+0.5, z+0.5, (Math.random()-0.5)*2, 2, (Math.random()-0.5)*2, it.n);
   if (fx) vibrate(x+0.5,y+0.5,z+0.5,12);
 }

@@ -50,6 +50,8 @@ function sfx(name, x,y,z, extra){
     case 'door': sfxMat('wood', v, extra ? 1.0 : 0.85); osc('triangle', extra ? 300 : 260, extra ? 360 : 200, 0.25, 0.06*v); break;
     case 'iron_door': sfxMat('metal', v, extra ? 0.7 : 0.6); break;
     case 'bulb': osc('sine', 1200, 1500, 0.08, 0.08*v); break;
+    case 'craft': noise(0.1, 0.25*v, 'bandpass', 1400, 1.5); osc('square', 300, 200, 0.08, 0.05*v); break;
+    case 'thunder': noise(2.8, 0.9*v + 0.25, 'lowpass', 900, 0.4, 0, 50); osc('sine', 55, 30, 2.0, 0.5); noise(0.25, 0.7, 'highpass', 2500, 0.5); break;
     case 'sculk': osc('sine', 300, 900, 0.25, 0.08*v); osc('triangle', 1400, 700, 0.2, 0.04*v); break;
     case 'throw': noise(0.12, 0.2*v, 'bandpass', 1800, 1, 0, 900); break;
     case 'target': osc('triangle', 520, 380, 0.12, 0.15*v); noise(0.05, 0.2*v, 'lowpass', 900); break;

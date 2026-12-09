@@ -160,7 +160,7 @@ function stateText(id, st){
   const out = []; const k = KIND[id];
   if (k==='dust') out.push(`power=${st.p}`, `shape=${st.dot?'dot':'auto'}`);
   for (const [key,val] of Object.entries(st)){
-    if (['p','dot','text','busy','last','blk'].includes(key)) continue;
+    if (['p','dot','text','busy','last','blk','inv','cd','pulse'].includes(key)) continue;
     if (key==='f' || key==='a' || key==='wall') { if (val>=0) out.push(`${key==='f'?'facing':key==='a'?'attached':'wall'}=${DNAME[val]}`); continue; }
     out.push(`${key==='d'?'delay':key}=${val}`);
   }
@@ -210,7 +210,8 @@ function runCommand(line){
       drain(); pushUndo(rec); msg(`เติม ${rec.length} บล็อก`);
     } else if (c==='clear'){ hotbar.fill(null); storage.fill(null); drawHotbar(); msg('ล้างของในกระเป๋าแล้ว'); }
     else if (c==='give'){ const k = a[1]; if (!ITEM_BY[k]) throw 'ไม่รู้จักไอเทม ' + k; hotbar[firstEmptyHotbar()] = k; drawHotbar(); msg('ได้รับ ' + itemName(k)); }
-    else if (c==='help' || c==='') msg('/time set day|night|เลข · /tick freeze|unfreeze|step n|rate x · /fill x y z x y z บล็อก · /tp x y z · /give ไอเทม · /clear');
+    else if (c==='weather'){ const w = a[1]; if (!['clear','thunder'].includes(w)) throw 'ใช้ /weather clear หรือ /weather thunder'; setWeather(w); msg(w==='thunder' ? 'พายุฟ้าคะนองเริ่มแล้ว (สายล่อฟ้าจะโดนฟ้าผ่า)' : 'ฟ้าเปิดแล้ว'); }
+    else if (c==='help' || c==='') msg('/time set day|night|เลข · /tick freeze|unfreeze|step n|rate x · /fill x y z x y z บล็อก · /tp x y z · /give ไอเทม · /clear · /weather clear|thunder');
     else throw 'ไม่รู้จักคำสั่ง /' + c;
   } catch (err){ msg(String(err)); }
 }

@@ -14,6 +14,7 @@ for (const d of B){
   else if (d.name==='copper_bulb') KIND[d.id]='bulb'; else if (d.name==='note_block') KIND[d.id]='note'; else if (d.tnt) KIND[d.id]='tnt';
   else if (d.name==='chest') KIND[d.id]='chest'; else if (d.name==='hopper') KIND[d.id]='hopper'; else if (d.name==='dispenser') KIND[d.id]='dispenser'; else if (d.name==='dropper') KIND[d.id]='dropper';
   else if (d.rail) KIND[d.id] = d.rail==='rail' ? 'rail' : d.rail==='powered' ? 'prail' : d.rail==='detector' ? 'drail' : 'arail';
+  else if (d.name==='calibrated_sculk') KIND[d.id]='sculk'; else if (d.name==='crafter') KIND[d.id]='crafter'; else if (d.name==='lightning_rod') KIND[d.id]='rod'; else if (d.name==='item_frame') KIND[d.id]='frame';
   else if (d.name==='tripwire_hook') KIND[d.id]='hook'; else if (d.name==='tripwire') KIND[d.id]='string'; else if (d.name==='sculk_sensor') KIND[d.id]='sculk'; else if (d.name==='target') KIND[d.id]='target';
   else if (d.door) KIND[d.id]='door'; else if (d.trap) KIND[d.id]='trap'; else if (d.gate) KIND[d.id]='gate'; else if (d.name==='bell') KIND[d.id]='bell';
 }
@@ -75,7 +76,7 @@ function supported(x,y,z,id,st){
 function dustConnectable(id, st, d){
   if (id===DUST) return true;
   const k = KIND[id];
-  if (k==='sig'||k==='torch'||k==='lever'||k==='button'||k==='plate'||k==='daylight'||k==='target'||k==='hook'||k==='drail'||k==='sculk') return true;
+  if (k==='sig'||k==='torch'||k==='lever'||k==='button'||k==='plate'||k==='daylight'||k==='target'||k==='hook'||k==='drail'||k==='sculk'||k==='rod') return true;
   if (k==='repeater'||k==='comparator') return axisOf(st.f)===axisOf(d);
   if (k==='observer') return st.f === d;
   return false;
@@ -108,7 +109,7 @@ function weakP(x,y,z,d,noDust){
     case 'comparator': return d===st.f ? st.out : 0;
     case 'observer': return st.on && d===opp(st.f) ? 15 : 0;
     case 'daylight': return st.p;
-    case 'drail': case 'hook': return st.on ? 15 : 0;
+    case 'drail': case 'hook': case 'rod': return st.on ? 15 : 0;
     case 'sculk': return st.on ? st.p : 0;
     case 'target': return st.p || 0;
   }
@@ -123,7 +124,7 @@ function strongP(x,y,z,d,noDust){
     case 'plate': return d===DOWN ? st.p : 0;
     case 'repeater': case 'comparator': case 'observer': return weakP(x,y,z,d,false);
     case 'drail': return st.on && d===DOWN ? 15 : 0;
-    case 'hook': return st.on && d===st.a ? 15 : 0;
+    case 'hook': case 'rod': return st.on && d===st.a ? 15 : 0;
     case 'sculk': return st.on && d===DOWN ? st.p : 0;
   }
   return 0;
@@ -185,7 +186,7 @@ function diodeSidePower(x,y,z,st,onlyDiodes){
   }
   return m;
 }
-function comparatorRead(x,y,z){ const id = getId(x,y,z); if (KIND[id]==='bulb') return getSt(x,y,z).lit ? 15 : 0; if (isContainer(id)) return invSignal(getSt(x,y,z).inv); if (KIND[id]==='sculk'){ const st = getSt(x,y,z); return st.on ? st.freq : 0; } return -1; }
+function comparatorRead(x,y,z){ const id = getId(x,y,z); if (KIND[id]==='bulb') return getSt(x,y,z).lit ? 15 : 0; if (isContainer(id)) return contSignal(x,y,z); if (KIND[id]==='frame'){ const st = getSt(x,y,z); return st.item ? st.rot+1 : 0; } if (KIND[id]==='drail'){ const c = cartInRail(x,y,z); if (c && c.inv) return invSignal(c.inv); } if (KIND[id]==='sculk'){ const st = getSt(x,y,z); return st.on ? st.freq : 0; } return -1; }
 function compRear(x,y,z,st){
   let v = repInput(x,y,z,st); const b = DIRS[opp(st.f)];
   const r = comparatorRead(x+b[0],y,z+b[2]);
@@ -233,6 +234,8 @@ function neighborChanged(i){
     case 'hopper': { const lock = received(x,y,z) > 0; if (lock !== !!st.lock) setBlock(x,y,z,id,{...st, lock}); break; }
     case 'dispenser': case 'dropper': { const pw = received(x,y,z) > 0 || qcPowered(x,y,z); if (pw && !st.trig){ states.set(i,{...st, trig:true}); scheduleTick(x,y,z,4); } else if (!pw && st.trig) states.set(i,{...st, trig:false}); break; }
     case 'rail': case 'prail': case 'drail': case 'arail': railNeighbor(x,y,z,id,st); break;
+    case 'chest': chestNeighbor(x,y,z,st); break;
+    case 'crafter': { const pw = received(x,y,z) > 0; if (pw && !st.trig){ states.set(i,{...st, trig:true}); scheduleTick(x,y,z,4); } else if (!pw && st.trig) states.set(i,{...st, trig:false}); break; }
   }
 }
 
@@ -258,6 +261,8 @@ function scheduledTick(i){
     case 'dropper': fireDispenser(x,y,z,st,false); break;
     case 'sculk': if (st.on){ setBlock(x,y,z,id,{...st, on:false, cool:true, p:0}); scheduleTick(x,y,z,10); } else if (st.cool) setBlock(x,y,z,id,{...st, cool:false}); break;
     case 'target': if (st.p) setBlock(x,y,z,id,{...st, p:0}); break;
+    case 'crafter': if (st.lit) setBlock(x,y,z,id,{...st, lit:false}); else craftNow(x,y,z,st); break;
+    case 'rod': if (st.on) setBlock(x,y,z,id,{...st, on:false}); break;
   }
 }
 
@@ -416,7 +421,7 @@ function gameTick(){
   processBlockEvents(); drain();
   // 3. moving blocks finish
   finishMoving(); drain();
-  tickHoppers(); processVibrations(); drain();
+  tickHoppers(); processVibrations(); tickWeather(); drain();
   // 4. entities (player, tnt, falling blocks, items) and things that react to them
   tickEntities(); drain();
   if (gameTime % 20 === 0){ tickDaylight(); drain(); }

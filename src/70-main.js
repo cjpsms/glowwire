@@ -75,7 +75,7 @@ function playerIntersects(x,y,z,id,st){
 }
 function place(hit, key){
   if (!key) return false;
-  if (key==='minecart_item'){ if (B[getId(hit.x,hit.y,hit.z)].rail){ spawnCart(hit.x,hit.y,hit.z); sfx('rail',hit.x,hit.y,hit.z); return true; } return false; }
+  if (key.endsWith('minecart_item')){ if (B[getId(hit.x,hit.y,hit.z)].rail){ spawnCart(hit.x,hit.y,hit.z, key==='tnt_minecart_item' ? 'tnt' : key==='hopper_minecart_item' ? 'hopper' : 'normal'); sfx('rail',hit.x,hit.y,hit.z); return true; } return false; }
   if (key==='snowball_item') return false;
   if (key==='igniter_item'){ if (KIND[getId(hit.x,hit.y,hit.z)]==='tnt'){ pushUndo([snap(hit.x,hit.y,hit.z)]); setBlock(hit.x,hit.y,hit.z,AIR,null); primeTNT(hit.x,hit.y,hit.z,80); drain(); return true; } return false; }
   const id = BI[key]; const def = B[id];
@@ -104,13 +104,14 @@ function place(hit, key){
   if (!supported(x,y,z,id,st || {})) return false;
   if (playerIntersects(x,y,z,id,st)) return false;
   pushUndo([snap(x,y,z)]);
-  setBlock(x,y,z,id,st); sfxPlace(id); vibrate(x+0.5,y+0.5,z+0.5,13); drain();
+  setBlock(x,y,z,id,st); sfxPlace(id); vibrate(x+0.5,y+0.5,z+0.5,13); if (id===BI.chest && !P.sneak) tryPairChest(x,y,z); drain();
   if (def.sign) openSign(IX(x,y,z));
   return true;
 }
 function use(hit){
   const {x,y,z} = hit; const id = getId(x,y,z); const st = getSt(x,y,z); const d = B[id]; const k = KIND[id];
   if (isContainer(id)){ openContainer(x,y,z); return true; }
+  if (k==='frame'){ const held = hotbar[sel]; if (!st.item){ if (!held) return false; setBlock(x,y,z,id,{...st, item:held, rot:0}); } else setBlock(x,y,z,id,{...st, rot:(st.rot+1)%8}); updateFrameMesh(IX(x,y,z)); sfx('click_on',x,y,z); drain(); return true; }
   if (['lever','button','door','trap','gate','note','bell'].includes(k)) vibrate(x+0.5,y+0.5,z+0.5,10);
   if (k==='lever'){ setBlock(x,y,z,id,{...st, on:!st.on}); sfx('lever',x,y,z,!st.on); drain(); return true; }
   if (k==='button'){ if (!st.on){ setBlock(x,y,z,id,{...st, on:true}); scheduleTick(x,y,z,d.pressLen); sfx('click_on',x,y,z); drain(); } return true; }
@@ -128,7 +129,9 @@ function use(hit){
 function breakAt(hit){
   const {x,y,z} = hit; const id = getId(x,y,z); if (id===AIR) return;
   if (y===0 && id===BI.bedrock) return;
-  const st = getSt(x,y,z); const rec = [snap(x,y,z)];
+  const st = getSt(x,y,z);
+  if (id===BI.item_frame && st.item){ setBlock(x,y,z,id,{...st, item:null, rot:0}); removeFrameMesh(IX(x,y,z)); sfx('click_off',x,y,z); drain(); return; }
+  const rec = [snap(x,y,z)];
   if (B[id].door) rec.push(snap(x, st.top ? y-1 : y+1, z));
   if (B[id].piston && st.ext){ const f = DIRS[st.f]; rec.push(snap(x+f[0],y+f[1],z+f[2])); }
   if (id===HEAD){ const f = DIRS[opp(st.f)]; rec.push(snap(x+f[0],y+f[1],z+f[2])); }
@@ -202,7 +205,8 @@ function serialize(){
     const st = states.get(i); blocks.push(st ? [i, B[id].name, st] : [i, B[id].name]);
   }
   const sched = heap.map(e=>[e.t-gameTime, e.p, e.i]);
-  return {game:'glowwire', v:2, blocks, sched, gameTime, timeOfDay, player:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,fly:P.fly}, hotbar, storage};
+  const carts = entities.filter(e=>e.type==='cart' && !e.dead).map(e=>({kind:e.kind, x:e.x, y:e.y, z:e.z, inv:e.inv||null}));
+  return {game:'glowwire', v:2, blocks, sched, carts, weather, gameTime, timeOfDay, player:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,fly:P.fly}, hotbar, storage};
 }
 function baseId(y){ return y===0 ? BI.bedrock : y<3 ? BI.dirt : y===3 ? BI.grass_block : AIR; }
 function saveWorld(show){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); worldDirty = false; if (show) msg('บันทึกโลกแล้ว'); } catch(e){ msg('บันทึกไม่ได้: พื้นที่ในเบราว์เซอร์เต็มหรือถูกปิดไว้'); } }
@@ -213,10 +217,12 @@ function clearRuntime(){
   for (const e of entities) scene.remove(e.mesh); entities.length = 0;
   for (const v of [...movingVisuals]) removeMoveVisual(v);
   for (const i of [...signMeshes.keys()]) removeSignMesh(i);
+  for (const i of [...frameMeshes.keys()]) removeFrameMesh(i);
+  weather = 'clear';
   undoStack.length = 0; pendingVib.length = 0; activeDetectors.clear(); P.riding = null;
 }
 function fillBase(){ ids.fill(AIR); states.clear(); for (let y=0;y<GROUND;y++){ const b = baseId(y); for (let z=0;z<W;z++) for (let x=0;x<W;x++) ids[IX(x,y,z)] = b; } }
-function finishLoad(){ rebuildBeSets(); relightAll(); for (let i=0;i<NSX*NSX*NSY;i++) secDirty.add(i); for (const [i,st] of states) if (B[ids[i]].sign) updateSignMesh(i); worldDirty = true; }
+function finishLoad(){ rebuildBeSets(); relightAll(); for (let i=0;i<NSX*NSX*NSY;i++) secDirty.add(i); for (const [i,st] of states){ if (B[ids[i]].sign) updateSignMesh(i); if (ids[i]===BI.item_frame) updateFrameMesh(i); } worldDirty = true; }
 function applySave(j){
   if (!j || j.game!=='glowwire' || !Array.isArray(j.blocks)) throw new Error('bad save');
   clearRuntime(); fillBase();
@@ -227,6 +233,8 @@ function applySave(j){
   if (Array.isArray(j.hotbar)) j.hotbar.forEach((k,i)=>hotbar[i] = ITEM_BY[k] ? k : null);
   if (Array.isArray(j.storage)) j.storage.forEach((k,i)=>storage[i] = ITEM_BY[k] ? k : null);
   finishLoad(); drawHotbar();
+  for (const c of (j.carts||[])){ const e = spawnCart(Math.floor(c.x), Math.floor(c.y), Math.floor(c.z), c.kind||'normal'); e.x = e.px = c.x; e.y = e.py = c.y; e.z = e.pz = c.z; if (c.inv) e.inv = c.inv; }
+  setWeather(j.weather || 'clear');
 }
 function newWorld(){ clearRuntime(); fillBase(); gameTime = 0; timeOfDay = 1000; Object.assign(P, {x:64.5, y:GROUND, z:60.5, px:64.5, py:GROUND, pz:60.5, vx:0, vy:0, vz:0, yaw:0, pitch:-0.2, fly:false}); finishLoad(); }
 setInterval(()=>{ if (worldDirty) saveWorld(false); }, 30000);
@@ -334,8 +342,38 @@ const DEMOS = {
     for (const x of [40,41,42]) W_(x,G,cz2-3,'stone'); W_(42,G,cz2-2,'stone');
     W_(40,G+1,cz2-3,'repeater',{f:E, d:4}); W_(41,G+1,cz2-3,'repeater',{f:E, d:4}); W_(42,G+1,cz2-3,'dust'); W_(42,G+1,cz2-2,'repeater',{f:S, d:4});
     sign(38,G,cz2+2,['ปืน TNT','กดปุ่มแล้วถอยไป','ยิงไปทาง +X']);
+    // ---------- phase 4 demos (z 94 and beyond) ----------
+    const stacks = (list, size) => { const inv = Array(size).fill(null); list.forEach((x,i)=>inv[i] = x); return inv; };
+    // 21. double chest read by a comparator
+    W_(30,G,98,'chest',{f:Nn, pair:E, inv:stacks([{k:'stone',n:64},{k:'stone',n:64},{k:'bricks',n:64},{k:'glass',n:64},{k:'planks_oak',n:64},{k:'sand',n:64},{k:'gravel',n:64},{k:'clay',n:64},{k:'dirt',n:64},{k:'obsidian',n:64}],27)});
+    W_(31,G,98,'chest',{f:Nn, pair:Wd, inv:Array(27).fill(null)});
+    W_(30,G,97,'comparator',{f:Nn}); for (let z=96;z>=94;z--) W_(30,G,z,'dust'); W_(30,G,93,'lamp');
+    sign(32,G,100,['หีบใหญ่ 54 ช่อง','comparator อ่านความเต็ม']);
+    // 22. item frame lock: rotate the frame until the lamp lights (needs 6+)
+    W_(36,G,98,'stone'); W_(36,G,99,'item_frame',{a:Nn, item:'dust', rot:0}); W_(36,G,97,'comparator',{f:Nn});
+    for (let z=96;z>=92;z--) W_(36,G,z,'dust'); W_(36,G,91,'lamp');
+    sign(37,G,101,['กรอบรูปล็อก','คลิกขวาหมุนกรอบ','หมุนจนโคมติด']);
+    // 23. calibrated sculk sensor tuned to 10 (levers and buttons only)
+    W_(44,G,98,'calibrated_sculk',{f:Nn}); W_(44,G,105,'sig_block'); for (let z=104;z>=99;z--) W_(44,G,z,'dust'); W_(45,G,98,'lamp');
+    W_(41,G,98,'stone'); W_(41,G+1,98,'stone_button',{a:DOWN, f:E});
+    sign(42,G,100,['เซ็นเซอร์ปรับคลื่น 10','ฟังแค่เสียงกดปุ่ม/โยก','เสียงเดินไม่ทำงาน']);
+    // 24. crafter: 9 dust -> signal block into the chest
+    W_(52,G,98,'crafter',{f:E, inv:Array(9).fill(0).map(()=>({k:'dust', n:64}))}); W_(52,G+1,98,'stone_button',{a:DOWN, f:E}); W_(53,G,98,'chest',{f:Wd});
+    sign(52,G,100,['เครื่องคราฟต์','ฝุ่น 9 กอง = บล็อกสัญญาณ','กดปุ่มด้านบน']);
+    // 25. lightning rod -> lamp
+    W_(60,G,98,'stone'); W_(60,G+1,98,'lightning_rod',{a:DOWN}); W_(61,G,98,'lamp');
+    sign(60,G,100,['สายล่อฟ้า','พิมพ์ /weather thunder','แล้วรอฟ้าผ่า']);
+    // 26. TNT minecart: lever starts it, the powered activator rail lights the fuse
+    W_(69,G,98,'stone'); W_(69,G+1,98,'lever',{a:DOWN, f:E});
+    for (let x=70;x<=80;x++){ const t = x===70 ? 'powered_rail' : x===78 ? 'activator_rail' : 'rail'; W_(x,G,98,t); if (x===78) W_(x,G-1,98,'sig_block'); }
+    W_(81,G,98,'obsidian');
+    sign(70,G,100,['รถราง TNT','โยกคันโยกแล้วถอยไกลๆ','รางสั่งงานจุดชนวน']);
+    // 27. hopper minecart on a detector rail fills from the chest above; comparator reads the cart
+    W_(90,G,98,'detector_rail'); W_(90,G+1,98,'chest',{f:Nn, inv:stacks([{k:'stone',n:64},{k:'stone',n:64},{k:'bricks',n:64},{k:'glass',n:64},{k:'sand',n:64}],27)});
+    W_(91,G,98,'comparator',{f:E}); for (let x=92;x<=99;x++) W_(x,G,98,'dust'); W_(100,G,98,'lamp');
+    sign(90,G,100,['รถรางฮอปเปอร์','ดูดของจากหีบด้านบน','ไฟยาวขึ้นตามของในรถ']);
     Object.assign(P, {x:56.5, y:G, z:32.5, px:56.5, py:G, pz:32.5, yaw:Math.PI, pitch:-0.25});
-  }, after(){ scheduleTick(60,G,40,2); spawnCart(51,G,76); }},
+  }, after(){ scheduleTick(60,G,40,2); spawnCart(51,G,76); spawnCart(70,G,98,'tnt'); spawnCart(90,G,98,'hopper'); }},
   flat: {th:'โลกแบนว่างๆ', build(){ Object.assign(P, {x:64.5, y:G, z:64.5, px:64.5, py:G, pz:64.5, yaw:0, pitch:-0.2}); }},
 };
 // slime flying machine heading +x (layout found by simulating every 6-block arrangement in this engine)
@@ -356,10 +394,12 @@ const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function updateSky(){
   const ang = (timeOfDay/24000)*Math.PI*2; const sh = Math.sin(ang);
   const day = clamp((sh + 0.12) / 0.4, 0, 1); const dd = day*day*(3-2*day);
-  UNI.uDay.value = 0.16 + 0.84*dd;
+  const storm = weather==='thunder' ? 0.45 : 1; UNI.uDay.value = (0.16 + 0.84*dd) * (weather==='thunder' ? 0.6 : 1) + flashT*1.2;
   UNI.uSkyTint.value.set(lerp(0.55,1,dd), lerp(0.62,1,dd), lerp(0.95,1,dd));
   const top = _c1.setRGB(lerp(0.02,0.36,dd), lerp(0.03,0.60,dd), lerp(0.08,1.0,dd));
   const hor = _c2.setRGB(lerp(0.05,0.66,dd), lerp(0.06,0.82,dd), lerp(0.12,1.0,dd));
+  if (storm < 1){ const gr = (top.r+top.g+top.b)/3; top.setRGB(lerp(gr,top.r,storm), lerp(gr,top.g,storm), lerp(gr,top.b,storm)).multiplyScalar(0.6); const gh = (hor.r+hor.g+hor.b)/3; hor.setRGB(lerp(gh,hor.r,storm), lerp(gh,hor.g,storm), lerp(gh,hor.b,storm)).multiplyScalar(0.65); }
+  if (flashT > 0){ top.addScalar(flashT); hor.addScalar(flashT); }
   const sunset = Math.max(0, 1 - Math.abs(sh)/0.28) * (Math.cos(ang) > -2 ? 1 : 0);
   skyMat.uniforms.top.value.copy(top); skyMat.uniforms.hor.value.copy(hor).lerp(new THREE.Color(1.0,0.55,0.3), sunset*0.55);
   skyMat.uniforms.glow.value.setRGB(1.0*sunset, 0.45*sunset, 0.15*sunset);
@@ -367,8 +407,8 @@ function updateSky(){
   UNI.uFog.value.copy(skyMat.uniforms.hor.value);
   sunMesh.position.copy(sd).multiplyScalar(300); sunMesh.lookAt(0,0,0);
   moonMesh.position.copy(sd).multiplyScalar(-300); moonMesh.lookAt(0,0,0);
-  stars.material.opacity = clamp(1 - dd*1.6, 0, 1);
-  const cl = lerp(0.12, 1, dd); cloudMat.color.setRGB(cl, cl, cl*1.02);
+  stars.material.opacity = clamp(1 - dd*1.6, 0, 1) * (storm < 1 ? 0.1 : 1);
+  const cl = lerp(0.12, 1, dd) * (storm < 1 ? 0.55 : 1); cloudMat.color.setRGB(cl, cl, cl*1.02);
 }
 
 // ---------- ambient particles from circuits ----------
@@ -405,7 +445,7 @@ function frame(now){
   while (accP >= TICK && pn < 5){
     readInput(); if (locked) tickPlayer(); else { P.px = P.x; P.py = P.y; P.pz = P.z; }
     if (locked){ actCool--; const h = raycast(); const eh = rayEntity(6);
-      if (eh && actCool <= 0 && (!h || eh.t < hitDist(h)) && (mouseL || mouseR)){ if (mouseL){ removeEntity(eh.e); sfxMat('metal',1,1); } else if (!P.riding){ P.riding = eh.e; mouseR = false; } actCool = 5; handSwing = 1; }
+      if (eh && actCool <= 0 && (!h || eh.t < hitDist(h)) && (mouseL || mouseR)){ if (mouseL){ removeEntity(eh.e); sfxMat('metal',1,1); } else if (eh.e.kind==='hopper'){ openCartContainer(eh.e); mouseR = false; } else if (eh.e.kind==='normal' && !P.riding){ P.riding = eh.e; mouseR = false; } else mouseR = false; actCool = 5; handSwing = 1; }
       else if (mouseR && actCool <= 0 && hotbar[sel]==='snowball_item'){ const o = eyePos(), v = lookVec(); throwSnowball(o[0]+v.x*0.4, o[1]+v.y*0.4-0.1, o[2]+v.z*0.4, v.x*30, v.y*30, v.z*30); sfx('throw'); actCool = 4; handSwing = 1; }
       else if (h && actCool <= 0){ if (mouseL || mouseR) handSwing = 1; if (mouseL){ breakAt(h); actCool = 5; } else if (mouseR){ const sneak = P.sneak; if (sneak || !use(h)) place(h, hotbar[sel]); actCool = 4; const k = KIND[getId(h.x,h.y,h.z)]; if (!sneak && ['lever','button','repeater','comparator','note','door','trap','gate','daylight','dust'].includes(k)) mouseR = false; } } }
     accP -= TICK; pn++;
@@ -427,7 +467,7 @@ function frame(now){
   const span = clouds.userData.span; clouds.position.x = ((now*0.0016) % span) - span/2 + 64; clouds.position.z = -span/2 + 64;
   for (const e of entities){ e.mesh.position.set(lerp(e.px,e.x,ae), lerp(e.py,e.y,ae), lerp(e.pz,e.z,ae)); if (e.type==='tnt') e.flash.visible = Math.floor(e.fuse/4)%2===0; if (e.type==='item') e.mesh.position.y += 0.15 + Math.sin(now/400)*0.05; if (e.type==='cart') e.mesh.rotation.y = Math.atan2(e.dir[0], e.dir[1]); }
   for (const v of movingVisuals){ const t = clamp((gameTime - v.t0 + ae)/2, 0, 1); v.mesh.position.set(v.x + v.md[0]*t, v.y + v.md[1]*t, v.z + v.md[2]*t); }
-  ambientParticles(dt); updateParticles(dt);
+  ambientParticles(dt); updateWeatherFx(dt); updateParticles(dt);
   // target outline
   const hit = locked ? raycast() : null;
   if (hit && !hudHidden){ const b = hit.box; outline.visible = true; outline.position.set(hit.x+(b[0]+b[3])/2, hit.y+(b[1]+b[4])/2, hit.z+(b[2]+b[5])/2); outline.scale.set(b[3]-b[0]+0.004, Math.max(b[4]-b[1],0.01)+0.004, b[5]-b[2]+0.004); }

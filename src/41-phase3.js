@@ -6,7 +6,7 @@ const beSets = {hopper:new Set(), hook:new Set(), sculk:new Set()};
 function onRawSet(i, id){
   for (const k in beSets) beSets[k].delete(i);
   const n = B[id].name;
-  if (n==='hopper') beSets.hopper.add(i); else if (n==='tripwire_hook') beSets.hook.add(i); else if (n==='sculk_sensor') beSets.sculk.add(i);
+  if (n==='hopper') beSets.hopper.add(i); else if (n==='tripwire_hook') beSets.hook.add(i); else if (n==='sculk_sensor' || n==='calibrated_sculk') beSets.sculk.add(i);
 }
 function rebuildBeSets(){ for (const k in beSets) beSets[k].clear(); for (const [i] of states) onRawSet(i, ids[i]); }
 const isContainer = id => !!B[id].container;
@@ -18,7 +18,7 @@ function invInsert(inv, k, n=1){
   return n - left;
 }
 function invSignal(inv){ let any = false, f = 0; for (const s of inv) if (s){ any = true; f += s.n / MAXSTACK(s.k); } return any ? Math.floor(1 + f/inv.length*14) : 0; }
-function invChanged(x,y,z){ worldDirty = true; updateAround(x,y,z); if (contOpen && contOpen[0]===x && contOpen[1]===y && contOpen[2]===z) drawCont(); }
+function invChanged(x,y,z){ worldDirty = true; updateAround(x,y,z); const pr = getId(x,y,z)===BI.chest ? chestPartner(x,y,z) : null; if (pr) updateAround(...pr); if (contOpen && contOpen.p && ((contOpen.p[0]===x && contOpen.p[1]===y && contOpen.p[2]===z) || (pr && contOpen.p[0]===pr[0] && contOpen.p[2]===pr[2] && contOpen.p[1]===pr[1]))) drawCont(); }
 function takeOne(inv, si){ const it = inv[si]; const k = it.k; it.n--; if (it.n <= 0) inv[si] = null; return k; }
 
 // ---------- vibrations (sculk sensor) ----------
@@ -26,17 +26,18 @@ const pendingVib = [];
 function vibrate(x,y,z,freq){
   for (const i of beSets.sculk){
     const st = states.get(i); if (!st || st.on || st.cool) continue;
-    const [sx,sy,sz] = unIX(i); const cx = sx+0.5, cy = sy+0.5, cz = sz+0.5;
-    const d = Math.hypot(cx-x, cy-y, cz-z); if (d > 8 || d < 0.5) continue;
+    const [sx,sy,sz] = unIX(i); const cx = sx+0.5, cy = sy+0.5, cz = sz+0.5; const cal = ids[i]===BI.calibrated_sculk; const range = cal ? 16 : 8;
+    const d = Math.hypot(cx-x, cy-y, cz-z); if (d > range || d < 0.5) continue;
+    if (cal){ const b = DIRS[opp(st.f)]; const inp = emitted(sx+b[0],sy,sz+b[2],st.f,false); if (inp > 0 && inp !== freq) continue; }
     let blocked = false; for (let t=0.1;t<0.95;t+=0.08){ const id = getId(Math.floor(lerp(x,cx,t)), Math.floor(lerp(y,cy,t)), Math.floor(lerp(z,cz,t))); if (B[id].name.startsWith('wool_')){ blocked = true; break; } }
     if (blocked) continue;
-    pendingVib.push({i, at: gameTime + Math.max(1, Math.floor(d)), p: Math.max(1, 15 - Math.floor(15/8*d)), freq});
+    pendingVib.push({i, at: gameTime + Math.max(1, Math.floor(d)), p: Math.max(1, 15 - Math.floor(15/range*d)), freq});
   }
 }
 function processVibrations(){
   for (let k=pendingVib.length-1;k>=0;k--){ const v = pendingVib[k]; if (v.at > gameTime) continue; pendingVib.splice(k,1);
-    const st = states.get(v.i); if (!st || ids[v.i]!==BI.sculk_sensor || st.on || st.cool) continue;
-    const [x,y,z] = unIX(v.i); setBlock(x,y,z,BI.sculk_sensor,{...st, on:true, p:v.p, freq:v.freq}); scheduleTick(x,y,z,30); sfx('sculk',x,y,z);
+    const st = states.get(v.i); const sid = ids[v.i]; if (!st || KIND[sid]!=='sculk' || st.on || st.cool) continue;
+    const [x,y,z] = unIX(v.i); setBlock(x,y,z,sid,{...st, on:true, p:v.p, freq:v.freq}); scheduleTick(x,y,z, sid===BI.calibrated_sculk ? 10 : 30); sfx('sculk',x,y,z);
     for (let n=0;n<6;n++) spawnP(x+0.5,y+0.6,z+0.5,(Math.random()-0.5)*1.5,1+Math.random(),(Math.random()-0.5)*1.5,[0.3,0.95,0.95],0.06,0.6,0,0.8);
   }
 }
@@ -48,10 +49,10 @@ function fireDispenser(x,y,z,st,isDisp){
   if (!slots.length){ sfx('click_off',x,y,z); return; }
   const si = slots[Math.floor(Math.random()*slots.length)]; const it = st.inv[si]; const f = DIRS[st.f]; const fx=x+f[0], fy=y+f[1], fz=z+f[2];
   vibrate(x+0.5,y+0.5,z+0.5,10);
-  if (!isDisp && isContainer(getId(fx,fy,fz))){ if (invInsert(invOf(fx,fy,fz), it.k, 1)){ takeOne(st.inv, si); invChanged(fx,fy,fz); invChanged(x,y,z); sfx('click_on',x,y,z); } else sfx('click_off',x,y,z); return; }
+  if (!isDisp && isContainer(getId(fx,fy,fz))){ if (insertInto(fx,fy,fz, it.k, 1)){ takeOne(st.inv, si); invChanged(fx,fy,fz); invChanged(x,y,z); sfx('click_on',x,y,z); } else sfx('click_off',x,y,z); return; }
   if (isDisp){
     if (it.k==='tnt' && getId(fx,fy,fz)===AIR){ takeOne(st.inv, si); invChanged(x,y,z); primeTNT(fx,fy,fz,80); return; }
-    if (it.k==='minecart_item' && B[getId(fx,fy,fz)].rail){ takeOne(st.inv, si); invChanged(x,y,z); spawnCart(fx,fy,fz); return; }
+    if (it.k.endsWith('minecart_item') && B[getId(fx,fy,fz)].rail){ takeOne(st.inv, si); invChanged(x,y,z); spawnCart(fx,fy,fz, it.k==='tnt_minecart_item' ? 'tnt' : it.k==='hopper_minecart_item' ? 'hopper' : 'normal'); return; }
     if (it.k==='snowball_item'){ takeOne(st.inv, si); invChanged(x,y,z); throwSnowball(x+0.5+f[0]*0.7, y+0.5+f[1]*0.7, z+0.5+f[2]*0.7, f[0]*22+(Math.random()-0.5)*0.6, f[1]*22+1, f[2]*22+(Math.random()-0.5)*0.6); sfx('throw',x,y,z); return; }
   }
   const k = takeOne(st.inv, si); invChanged(x,y,z);
@@ -66,11 +67,12 @@ function tickHoppers(){
     if (st.cd > 0){ st.cd--; continue; } if (st.lock) continue;
     const [x,y,z] = unIX(i); let did = false;
     const f = DIRS[st.f]; const tx=x+f[0], ty=y+f[1], tz=z+f[2];
-    if (isContainer(getId(tx,ty,tz))){ const tin = invOf(tx,ty,tz);
-      for (let s=0;s<st.inv.length;s++){ const it = st.inv[s]; if (!it) continue; if (invInsert(tin, it.k, 1)){ takeOne(st.inv, s); did = true; invChanged(tx,ty,tz); break; } } }
-    if (isContainer(getId(x,y+1,z))){ const ain = invOf(x,y+1,z);
-      for (let s=0;s<ain.length;s++){ const it = ain[s]; if (!it) continue; if (invInsert(st.inv, it.k, 1)){ takeOne(ain, s); did = true; invChanged(x,y+1,z); break; } } }
+    if (isContainer(getId(tx,ty,tz))){
+      for (let s=0;s<st.inv.length;s++){ const it = st.inv[s]; if (!it) continue; if (insertInto(tx,ty,tz, it.k, 1)){ takeOne(st.inv, s); did = true; invChanged(tx,ty,tz); break; } } }
+    if (isContainer(getId(x,y+1,z))){ if (getId(x,y+1,z)!==BI.crafter) outer: for (const ain of contInvs(x,y+1,z))
+      for (let s=0;s<ain.length;s++){ const it = ain[s]; if (!it || it==='X') continue; if (invInsert(st.inv, it.k, 1)){ takeOne(ain, s); did = true; invChanged(x,y+1,z); break outer; } } }
     else if (!opaqueAt(x,y+1,z)){
+      if (hopperPullFromCart(x,y,z,st.inv)) did = true;
       for (const e of entities){ if (e.type!=='item' || e.dead || e.x<x || e.x>=x+1 || e.z<z || e.z>=z+1 || e.y<y+0.6 || e.y>=y+2) continue;
         const n = invInsert(st.inv, e.key, e.n||1); if (n){ e.n = (e.n||1) - n; if (e.n <= 0) removeEntity(e); did = true; } }
     }
@@ -122,10 +124,13 @@ function railNeighbor(x,y,z,id,st){
 // ---------- minecarts ----------
 const DV2 = {[E]:[1,0],[Wd]:[-1,0],[S]:[0,1],[Nn]:[0,-1]};
 const RAIL_ENDS = {ns:[Nn,S], ew:[E,Wd], asc_n:[Nn,S], asc_s:[S,Nn], asc_e:[E,Wd], asc_w:[Wd,E], se:[S,E], sw:[S,Wd], ne:[Nn,E], nw:[Nn,Wd]};
-function spawnCart(x,y,z){
-  const e = {type:'cart', x:x+0.5, y, z:z+0.5, px:x+0.5, py:y, pz:z+0.5, vx:0, vy:0, vz:0, hw:0.49, h:0.7, mob:false, dir:[0,1]};
-  const g = singleBlockGeometry(BI.cart_model, null, [1,0]); g.translate(-0.5,0,-0.5);
-  e.mesh = new THREE.Mesh(g, matEntity); scene.add(e.mesh); entities.push(e); return e;
+function spawnCart(x,y,z,kind='normal'){
+  const e = {type:'cart', kind, x:x+0.5, y, z:z+0.5, px:x+0.5, py:y, pz:z+0.5, vx:0, vy:0, vz:0, hw:0.49, h:0.7, mob:false, dir:[0,1], cd:0, fuse:0};
+  if (kind==='hopper') e.inv = Array(5).fill(null);
+  const g = singleBlockGeometry(cartKindModel(kind), null, [1,0]); g.translate(-0.5,0,-0.5);
+  e.mesh = new THREE.Mesh(g, matEntity); scene.add(e.mesh); entities.push(e);
+  if (kind==='tnt'){ e.flash = new THREE.Mesh(new THREE.BoxGeometry(0.75,0.75,0.65), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.55, depthWrite:false})); e.flash.position.y = 0.48; e.flash.visible = false; e.mesh.add(e.flash); }
+  return e;
 }
 const cartCells = new Map();
 function tickCart(e){
@@ -189,6 +194,7 @@ function tickTripwire(ents){
       if (id===BI.tripwire){ const ci = IX(cx,y,cz); strings.push(ci); if (occ.has(ci)) on = true; continue; }
       if (id===BI.tripwire_hook && getSt(cx,y,cz).a===d) ok = true; break; }
     if (!ok || !strings.length){ ok = strings.length > 0 && ok; on = false; }
+    if (st.pulse > gameTime) on = true;
     if (st.on !== on || st.att !== ok){ setBlock(x,y,z,BI.tripwire_hook,{...st, on, att:ok}); sfx(on ? 'click_on' : 'click_off', x,y,z); if (on) vibrate(x+0.5,y+0.5,z+0.5,10); }
     for (const ci of strings){ const s = states.get(ci); if (s && s.on !== on){ states.set(ci, {...s, on}); const [a,b,c] = unIX(ci); markSecAround(a,b,c); } }
   }

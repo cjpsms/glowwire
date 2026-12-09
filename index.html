@@ -178,7 +178,7 @@ input{font:inherit}
         <dt>คลิกกลาง</dt><dd>หยิบบล็อกที่มองอยู่</dd>
         <dt>1-9 / ล้อเมาส์</dt><dd>เลือกช่อง</dd>
         <dt>E</dt><dd>กระเป๋า</dd>
-        <dt>T หรือ /</dt><dd>พิมพ์คำสั่ง: /time set day|night|เลข · /tick freeze|unfreeze|step [n]|rate x · /fill x y z x y z บล็อก · /clear · /tp x y z · /help</dd>
+        <dt>T หรือ /</dt><dd>พิมพ์คำสั่ง: /time set day|night|เลข · /tick freeze|unfreeze|step [n]|rate x · /fill x y z x y z บล็อก · /clear · /tp x y z · /weather thunder|clear · /help</dd>
         <dt>F1 / F3 / F5</dt><dd>ซ่อน HUD / ข้อมูลดีบัก / มุมกล้อง</dd>
         <dt>G</dt><dd>แสดงระดับไฟเป็นตัวเลข</dd>
         <dt>P / N</dt><dd>หยุดเวลาวงจร / เดินทีละ tick</dd>
@@ -728,7 +728,7 @@ SPR.rail = TILES.rail.c; SPR.prail = TILES.prail_on.c; SPR.drail = TILES.drail_o
 SPR.hook = sprite(g=>{ px(g,6,2,4,12,'#a77a48'); px(g,7,6,6,2,'#c0c0c8'); px(g,11,6,2,5,'#c0c0c8'); });
 
 // ---- containers ----
-const MAXSTACK = k => k==='minecart_item' ? 1 : (k==='snowball_item' || k==='sign') ? 16 : 64;
+const MAXSTACK = k => k.endsWith('minecart_item') ? 1 : (k==='snowball_item' || k==='sign') ? 16 : 64;
 reg('chest', {th:'หีบ', en:'Chest', tab:'redstone', shape:'model', opaque:false, cond:false, push:'block', snd:'wood', container:27,
   state:()=>({f:Nn, inv:Array(27).fill(null)}), place: c => ({f:opp(c.hf)}),
   model: st => withM([bx(1,0,1,15,14,15,{n:'chest_front', up:'chest_top', down:'chest_top', side:'chest_side'})], rotH(st.f)),
@@ -739,7 +739,7 @@ reg('hopper', {th:'ฮอปเปอร์', en:'Hopper', tab:'redstone', shape
   model: st => { const t = 'hopper_out'; const bs = [bx(0,10,0,16,11,16,'hopper_out'), bx(0,11,0,2,16,16,t), bx(14,11,0,16,16,16,t), bx(2,11,0,14,16,2,t), bx(2,11,14,14,16,16,t), bx(2,10.9,2,14,11.1,14,'hopper_in'), bx(4,4,4,12,10,12,t)];
     if (st.f===DOWN) bs.push(bx(6,0,6,10,4,10,t)); else { const s = [bx(6,4,0,10,8,4,t)]; bs.push(...withM(s, rotH(st.f))); }
     return bs; },
-  collide: ()=>[cbox(0,10,0,16,16,16), cbox(4,4,4,12,10,12)]});
+  collide: ()=>[cbox(0,10,0,16,16,16), cbox(4,4,4,12,10,12)], topSolid:true});
 function dispDef(name, th, en, front){
   reg(name, {th, en, tab:'redstone', snd:'stone', push:'block', container:9, cond:true,
     state:()=>({f:Nn, inv:Array(9).fill(null), trig:false}), place: c => ({f:opp(c.look6)}),
@@ -795,6 +795,50 @@ reg('sculk_sensor', {th:'เซ็นเซอร์สั่นสะเทื�
 B[BI.target].state = ()=>({p:0});
 reg('snowball_item', {th:'ก้อนหิมะ (ปาใส่เป้า)', en:'Snowball', tab:'redstone', shape:'none', opaque:false, collide:'none', isItem:true, sprite:'snowball'});
 B[BI.daylight].push = 'block';
+
+// ===== 17-blocks4.js =====
+// ======================================================================
+// Phase 4 blocks: double chest, item frame contents, calibrated sculk sensor, crafter,
+// lightning rod, TNT minecart, hopper minecart
+// ======================================================================
+tile('amethyst', p=>p.fill((x,y)=>p.jit((x+y)%4===0?[190,140,240]:[150,100,210],0.12)));
+tile('crafter_top', p=>p.fill((x,y)=>{ if (edge(x,y)) return [80,80,84]; if (x%5===0||y%5===0) return [100,70,44]; return p.jit([150,112,70],0.1); }));
+tile('crafter_side', p=>p.fill((x,y)=>{ if (edge(x,y)) return [80,80,84]; if (y>=5&&y<=8&&x>=3&&x<=12) return (x===7||x===8) ? [60,60,64] : [120,120,126]; return p.jit([112,112,116],0.1); }));
+tile('crafter_front', p=>p.fill((x,y)=>{ if (edge(x,y)) return [80,80,84]; if (y>=5&&y<=8&&(x>=3&&x<=6||x>=9&&x<=12)) return [30,30,34]; if (y===11&&x>4&&x<11) return [70,70,74]; return p.jit([112,112,116],0.1); }));
+tile('crafter_front_on', p=>p.fill((x,y)=>{ if (edge(x,y)) return [80,80,84]; if (y>=5&&y<=8&&(x>=3&&x<=6||x>=9&&x<=12)) return [255,150,60]; if (y===11&&x>4&&x<11) return [70,70,74]; return p.jit([112,112,116],0.1); }));
+tile('copper', p=>p.fill((x,y)=>p.jit((x+y)%5===0?[226,140,96]:[196,110,72],0.1)));
+tile('copper_on', p=>p.fill(()=>p.jit([255,220,170],0.06)));
+SPR.tnt_cart = sprite(g=>{ g.drawImage(SPR.minecart,0,0); px(g,4,3,8,5,'#cc3828'); px(g,4,5,8,1,'#ece8e0'); });
+SPR.hopper_cart = sprite(g=>{ g.drawImage(SPR.minecart,0,0); px(g,3,3,10,3,'#4e4e54'); px(g,5,4,6,1,'#222226'); });
+SPR.rod = sprite(g=>{ px(g,7,4,2,11,'#c46e48'); px(g,6,1,4,4,'#e28c60'); });
+
+// double chests: model joins toward the partner
+const RIGHT_OF = {[Nn]:E, [E]:S, [S]:Wd, [Wd]:Nn};
+B[BI.chest].state = () => ({f:Nn, inv:Array(27).fill(null), pair:-1});
+B[BI.chest].model = st => { let x0 = 1, x1 = 15; if (st.pair >= 0){ if (st.pair === RIGHT_OF[st.f]) x1 = 16; else x0 = 0; }
+  return withM([bx(x0,0,1,x1,14,15,{n:'chest_front', up:'chest_top', down:'chest_top', side:'chest_side'})], rotH(st.f)); };
+// item frames hold an item and a rotation
+B[BI.item_frame].state = () => ({a:Nn, item:null, rot:0});
+
+reg('calibrated_sculk', {th:'เซ็นเซอร์สั่นสะเทือนปรับคลื่น', en:'Calibrated Sculk Sensor', tab:'redstone', shape:'model', opaque:false, cond:false, snd:'wool', push:'block',
+  state:()=>({f:Nn, on:false, cool:false, p:0, freq:0}), light: st => st.on ? 1 : 0, place: c => ({f:opp(c.hf)}),
+  collide: ()=>[cbox(0,0,0,16,8,16)],
+  model: st => { const t = st.on ? 'sculk_tendril_on' : 'sculk_tendril'; const o = {emit: st.on ? 0.8 : 0};
+    return withM([bx(0,0,0,16,8,16,{up:'sculk_top', side:'sculk_side', down:'sculk_side', s:'amethyst'},{cull:true}), bx(2,8,2,4,14,4,t,o), bx(12,8,2,14,14,4,t,o),
+      bx(5,8,5,11,12,11,'amethyst',{emit: st.on ? 0.5 : 0.15}), bx(6,12,6,10,15,10,'amethyst',{emit: st.on ? 0.5 : 0.15})], rotH(st.f)); }});
+reg('crafter', {th:'เครื่องคราฟต์', en:'Crafter', tab:'redstone', snd:'stone', push:'block', container:9, cond:true,
+  state:()=>({f:Nn, inv:Array(9).fill(null), trig:false, lit:false}), place: c => ({f:opp(c.look6)}),
+  cubeTex: st => { const f = st ? st.f : Nn; const r = Array(6).fill('crafter_side'); r[2] = r[3] = 'crafter_top'; r[f] = st && st.lit ? 'crafter_front_on' : 'crafter_front'; if (f===UP||f===DOWN) { r[0]=r[1]=r[4]=r[5]='crafter_side'; } return r; },
+  emitFace: st => st && st.lit ? 0.3 : 0});
+reg('lightning_rod', {th:'สายล่อฟ้า', en:'Lightning Rod', tab:'redstone', shape:'model', opaque:false, cond:false, collide:'none', snd:'metal', sprite:'rod',
+  state:()=>({a:DOWN, on:false}), place: c => ({a: c.face===UP ? DOWN : c.face===DOWN ? UP : opp(c.face)}), needs:'attach',
+  model: st => withM([bx(7,0,7,9,12,9, st.on?'copper_on':'copper',{emit: st.on?0.9:0}), bx(6,12,6,10,16,10, st.on?'copper_on':'copper',{emit: st.on?0.9:0})], about(ATT[st.a].clone()))});
+reg('tnt_minecart_item', {th:'รถรางบรรทุก TNT', en:'Minecart with TNT', tab:'transport', shape:'none', opaque:false, collide:'none', isItem:true, sprite:'tnt_cart'});
+reg('hopper_minecart_item', {th:'รถรางฮอปเปอร์', en:'Minecart with Hopper', tab:'transport', shape:'none', opaque:false, collide:'none', isItem:true, sprite:'hopper_cart'});
+const CART_BOXES = () => [bx(1,1,2,15,2,14,'cart'), bx(1,2,2,15,9,3,'cart'), bx(1,2,13,15,9,14,'cart'), bx(1,2,3,2,9,13,'cart'), bx(14,2,3,15,9,13,'cart'), bx(3,0,3,5,2,5,'hopper_out'), bx(11,0,3,13,2,5,'hopper_out'), bx(3,0,11,5,2,13,'hopper_out'), bx(11,0,11,13,2,13,'hopper_out')];
+reg('cart_tnt_model', {item:false, shape:'model', opaque:false, cond:false, collide:'none', model: () => [...CART_BOXES(), bx(2.5,2,3.5,13.5,13,12.5,{up:'tnt_top', down:'tnt_bottom', side:'tnt_side'})]});
+reg('cart_hopper_model', {item:false, shape:'model', opaque:false, cond:false, collide:'none', model: () => [...CART_BOXES(), bx(2,7,3,14,8,13,'hopper_in'), bx(2,8,3,14,12,4,'hopper_out'), bx(2,8,12,14,12,13,'hopper_out'), bx(2,8,4,3,12,12,'hopper_out'), bx(13,8,4,14,12,12,'hopper_out')]});
+const MAXSTACK2 = MAXSTACK;
 
 finalizeRegistry();
 const AIR = BI.air, MOVING = BI.moving;
@@ -1289,6 +1333,7 @@ for (const d of B){
   else if (d.name==='copper_bulb') KIND[d.id]='bulb'; else if (d.name==='note_block') KIND[d.id]='note'; else if (d.tnt) KIND[d.id]='tnt';
   else if (d.name==='chest') KIND[d.id]='chest'; else if (d.name==='hopper') KIND[d.id]='hopper'; else if (d.name==='dispenser') KIND[d.id]='dispenser'; else if (d.name==='dropper') KIND[d.id]='dropper';
   else if (d.rail) KIND[d.id] = d.rail==='rail' ? 'rail' : d.rail==='powered' ? 'prail' : d.rail==='detector' ? 'drail' : 'arail';
+  else if (d.name==='calibrated_sculk') KIND[d.id]='sculk'; else if (d.name==='crafter') KIND[d.id]='crafter'; else if (d.name==='lightning_rod') KIND[d.id]='rod'; else if (d.name==='item_frame') KIND[d.id]='frame';
   else if (d.name==='tripwire_hook') KIND[d.id]='hook'; else if (d.name==='tripwire') KIND[d.id]='string'; else if (d.name==='sculk_sensor') KIND[d.id]='sculk'; else if (d.name==='target') KIND[d.id]='target';
   else if (d.door) KIND[d.id]='door'; else if (d.trap) KIND[d.id]='trap'; else if (d.gate) KIND[d.id]='gate'; else if (d.name==='bell') KIND[d.id]='bell';
 }
@@ -1350,7 +1395,7 @@ function supported(x,y,z,id,st){
 function dustConnectable(id, st, d){
   if (id===DUST) return true;
   const k = KIND[id];
-  if (k==='sig'||k==='torch'||k==='lever'||k==='button'||k==='plate'||k==='daylight'||k==='target'||k==='hook'||k==='drail'||k==='sculk') return true;
+  if (k==='sig'||k==='torch'||k==='lever'||k==='button'||k==='plate'||k==='daylight'||k==='target'||k==='hook'||k==='drail'||k==='sculk'||k==='rod') return true;
   if (k==='repeater'||k==='comparator') return axisOf(st.f)===axisOf(d);
   if (k==='observer') return st.f === d;
   return false;
@@ -1383,7 +1428,7 @@ function weakP(x,y,z,d,noDust){
     case 'comparator': return d===st.f ? st.out : 0;
     case 'observer': return st.on && d===opp(st.f) ? 15 : 0;
     case 'daylight': return st.p;
-    case 'drail': case 'hook': return st.on ? 15 : 0;
+    case 'drail': case 'hook': case 'rod': return st.on ? 15 : 0;
     case 'sculk': return st.on ? st.p : 0;
     case 'target': return st.p || 0;
   }
@@ -1398,7 +1443,7 @@ function strongP(x,y,z,d,noDust){
     case 'plate': return d===DOWN ? st.p : 0;
     case 'repeater': case 'comparator': case 'observer': return weakP(x,y,z,d,false);
     case 'drail': return st.on && d===DOWN ? 15 : 0;
-    case 'hook': return st.on && d===st.a ? 15 : 0;
+    case 'hook': case 'rod': return st.on && d===st.a ? 15 : 0;
     case 'sculk': return st.on && d===DOWN ? st.p : 0;
   }
   return 0;
@@ -1460,7 +1505,7 @@ function diodeSidePower(x,y,z,st,onlyDiodes){
   }
   return m;
 }
-function comparatorRead(x,y,z){ const id = getId(x,y,z); if (KIND[id]==='bulb') return getSt(x,y,z).lit ? 15 : 0; if (isContainer(id)) return invSignal(getSt(x,y,z).inv); if (KIND[id]==='sculk'){ const st = getSt(x,y,z); return st.on ? st.freq : 0; } return -1; }
+function comparatorRead(x,y,z){ const id = getId(x,y,z); if (KIND[id]==='bulb') return getSt(x,y,z).lit ? 15 : 0; if (isContainer(id)) return contSignal(x,y,z); if (KIND[id]==='frame'){ const st = getSt(x,y,z); return st.item ? st.rot+1 : 0; } if (KIND[id]==='drail'){ const c = cartInRail(x,y,z); if (c && c.inv) return invSignal(c.inv); } if (KIND[id]==='sculk'){ const st = getSt(x,y,z); return st.on ? st.freq : 0; } return -1; }
 function compRear(x,y,z,st){
   let v = repInput(x,y,z,st); const b = DIRS[opp(st.f)];
   const r = comparatorRead(x+b[0],y,z+b[2]);
@@ -1508,6 +1553,8 @@ function neighborChanged(i){
     case 'hopper': { const lock = received(x,y,z) > 0; if (lock !== !!st.lock) setBlock(x,y,z,id,{...st, lock}); break; }
     case 'dispenser': case 'dropper': { const pw = received(x,y,z) > 0 || qcPowered(x,y,z); if (pw && !st.trig){ states.set(i,{...st, trig:true}); scheduleTick(x,y,z,4); } else if (!pw && st.trig) states.set(i,{...st, trig:false}); break; }
     case 'rail': case 'prail': case 'drail': case 'arail': railNeighbor(x,y,z,id,st); break;
+    case 'chest': chestNeighbor(x,y,z,st); break;
+    case 'crafter': { const pw = received(x,y,z) > 0; if (pw && !st.trig){ states.set(i,{...st, trig:true}); scheduleTick(x,y,z,4); } else if (!pw && st.trig) states.set(i,{...st, trig:false}); break; }
   }
 }
 
@@ -1533,6 +1580,8 @@ function scheduledTick(i){
     case 'dropper': fireDispenser(x,y,z,st,false); break;
     case 'sculk': if (st.on){ setBlock(x,y,z,id,{...st, on:false, cool:true, p:0}); scheduleTick(x,y,z,10); } else if (st.cool) setBlock(x,y,z,id,{...st, cool:false}); break;
     case 'target': if (st.p) setBlock(x,y,z,id,{...st, p:0}); break;
+    case 'crafter': if (st.lit) setBlock(x,y,z,id,{...st, lit:false}); else craftNow(x,y,z,st); break;
+    case 'rod': if (st.on) setBlock(x,y,z,id,{...st, on:false}); break;
   }
 }
 
@@ -1691,7 +1740,7 @@ function gameTick(){
   processBlockEvents(); drain();
   // 3. moving blocks finish
   finishMoving(); drain();
-  tickHoppers(); processVibrations(); drain();
+  tickHoppers(); processVibrations(); tickWeather(); drain();
   // 4. entities (player, tnt, falling blocks, items) and things that react to them
   tickEntities(); drain();
   if (gameTime % 20 === 0){ tickDaylight(); drain(); }
@@ -1705,7 +1754,7 @@ const beSets = {hopper:new Set(), hook:new Set(), sculk:new Set()};
 function onRawSet(i, id){
   for (const k in beSets) beSets[k].delete(i);
   const n = B[id].name;
-  if (n==='hopper') beSets.hopper.add(i); else if (n==='tripwire_hook') beSets.hook.add(i); else if (n==='sculk_sensor') beSets.sculk.add(i);
+  if (n==='hopper') beSets.hopper.add(i); else if (n==='tripwire_hook') beSets.hook.add(i); else if (n==='sculk_sensor' || n==='calibrated_sculk') beSets.sculk.add(i);
 }
 function rebuildBeSets(){ for (const k in beSets) beSets[k].clear(); for (const [i] of states) onRawSet(i, ids[i]); }
 const isContainer = id => !!B[id].container;
@@ -1717,7 +1766,7 @@ function invInsert(inv, k, n=1){
   return n - left;
 }
 function invSignal(inv){ let any = false, f = 0; for (const s of inv) if (s){ any = true; f += s.n / MAXSTACK(s.k); } return any ? Math.floor(1 + f/inv.length*14) : 0; }
-function invChanged(x,y,z){ worldDirty = true; updateAround(x,y,z); if (contOpen && contOpen[0]===x && contOpen[1]===y && contOpen[2]===z) drawCont(); }
+function invChanged(x,y,z){ worldDirty = true; updateAround(x,y,z); const pr = getId(x,y,z)===BI.chest ? chestPartner(x,y,z) : null; if (pr) updateAround(...pr); if (contOpen && contOpen.p && ((contOpen.p[0]===x && contOpen.p[1]===y && contOpen.p[2]===z) || (pr && contOpen.p[0]===pr[0] && contOpen.p[2]===pr[2] && contOpen.p[1]===pr[1]))) drawCont(); }
 function takeOne(inv, si){ const it = inv[si]; const k = it.k; it.n--; if (it.n <= 0) inv[si] = null; return k; }
 
 // ---------- vibrations (sculk sensor) ----------
@@ -1725,17 +1774,18 @@ const pendingVib = [];
 function vibrate(x,y,z,freq){
   for (const i of beSets.sculk){
     const st = states.get(i); if (!st || st.on || st.cool) continue;
-    const [sx,sy,sz] = unIX(i); const cx = sx+0.5, cy = sy+0.5, cz = sz+0.5;
-    const d = Math.hypot(cx-x, cy-y, cz-z); if (d > 8 || d < 0.5) continue;
+    const [sx,sy,sz] = unIX(i); const cx = sx+0.5, cy = sy+0.5, cz = sz+0.5; const cal = ids[i]===BI.calibrated_sculk; const range = cal ? 16 : 8;
+    const d = Math.hypot(cx-x, cy-y, cz-z); if (d > range || d < 0.5) continue;
+    if (cal){ const b = DIRS[opp(st.f)]; const inp = emitted(sx+b[0],sy,sz+b[2],st.f,false); if (inp > 0 && inp !== freq) continue; }
     let blocked = false; for (let t=0.1;t<0.95;t+=0.08){ const id = getId(Math.floor(lerp(x,cx,t)), Math.floor(lerp(y,cy,t)), Math.floor(lerp(z,cz,t))); if (B[id].name.startsWith('wool_')){ blocked = true; break; } }
     if (blocked) continue;
-    pendingVib.push({i, at: gameTime + Math.max(1, Math.floor(d)), p: Math.max(1, 15 - Math.floor(15/8*d)), freq});
+    pendingVib.push({i, at: gameTime + Math.max(1, Math.floor(d)), p: Math.max(1, 15 - Math.floor(15/range*d)), freq});
   }
 }
 function processVibrations(){
   for (let k=pendingVib.length-1;k>=0;k--){ const v = pendingVib[k]; if (v.at > gameTime) continue; pendingVib.splice(k,1);
-    const st = states.get(v.i); if (!st || ids[v.i]!==BI.sculk_sensor || st.on || st.cool) continue;
-    const [x,y,z] = unIX(v.i); setBlock(x,y,z,BI.sculk_sensor,{...st, on:true, p:v.p, freq:v.freq}); scheduleTick(x,y,z,30); sfx('sculk',x,y,z);
+    const st = states.get(v.i); const sid = ids[v.i]; if (!st || KIND[sid]!=='sculk' || st.on || st.cool) continue;
+    const [x,y,z] = unIX(v.i); setBlock(x,y,z,sid,{...st, on:true, p:v.p, freq:v.freq}); scheduleTick(x,y,z, sid===BI.calibrated_sculk ? 10 : 30); sfx('sculk',x,y,z);
     for (let n=0;n<6;n++) spawnP(x+0.5,y+0.6,z+0.5,(Math.random()-0.5)*1.5,1+Math.random(),(Math.random()-0.5)*1.5,[0.3,0.95,0.95],0.06,0.6,0,0.8);
   }
 }
@@ -1747,10 +1797,10 @@ function fireDispenser(x,y,z,st,isDisp){
   if (!slots.length){ sfx('click_off',x,y,z); return; }
   const si = slots[Math.floor(Math.random()*slots.length)]; const it = st.inv[si]; const f = DIRS[st.f]; const fx=x+f[0], fy=y+f[1], fz=z+f[2];
   vibrate(x+0.5,y+0.5,z+0.5,10);
-  if (!isDisp && isContainer(getId(fx,fy,fz))){ if (invInsert(invOf(fx,fy,fz), it.k, 1)){ takeOne(st.inv, si); invChanged(fx,fy,fz); invChanged(x,y,z); sfx('click_on',x,y,z); } else sfx('click_off',x,y,z); return; }
+  if (!isDisp && isContainer(getId(fx,fy,fz))){ if (insertInto(fx,fy,fz, it.k, 1)){ takeOne(st.inv, si); invChanged(fx,fy,fz); invChanged(x,y,z); sfx('click_on',x,y,z); } else sfx('click_off',x,y,z); return; }
   if (isDisp){
     if (it.k==='tnt' && getId(fx,fy,fz)===AIR){ takeOne(st.inv, si); invChanged(x,y,z); primeTNT(fx,fy,fz,80); return; }
-    if (it.k==='minecart_item' && B[getId(fx,fy,fz)].rail){ takeOne(st.inv, si); invChanged(x,y,z); spawnCart(fx,fy,fz); return; }
+    if (it.k.endsWith('minecart_item') && B[getId(fx,fy,fz)].rail){ takeOne(st.inv, si); invChanged(x,y,z); spawnCart(fx,fy,fz, it.k==='tnt_minecart_item' ? 'tnt' : it.k==='hopper_minecart_item' ? 'hopper' : 'normal'); return; }
     if (it.k==='snowball_item'){ takeOne(st.inv, si); invChanged(x,y,z); throwSnowball(x+0.5+f[0]*0.7, y+0.5+f[1]*0.7, z+0.5+f[2]*0.7, f[0]*22+(Math.random()-0.5)*0.6, f[1]*22+1, f[2]*22+(Math.random()-0.5)*0.6); sfx('throw',x,y,z); return; }
   }
   const k = takeOne(st.inv, si); invChanged(x,y,z);
@@ -1765,11 +1815,12 @@ function tickHoppers(){
     if (st.cd > 0){ st.cd--; continue; } if (st.lock) continue;
     const [x,y,z] = unIX(i); let did = false;
     const f = DIRS[st.f]; const tx=x+f[0], ty=y+f[1], tz=z+f[2];
-    if (isContainer(getId(tx,ty,tz))){ const tin = invOf(tx,ty,tz);
-      for (let s=0;s<st.inv.length;s++){ const it = st.inv[s]; if (!it) continue; if (invInsert(tin, it.k, 1)){ takeOne(st.inv, s); did = true; invChanged(tx,ty,tz); break; } } }
-    if (isContainer(getId(x,y+1,z))){ const ain = invOf(x,y+1,z);
-      for (let s=0;s<ain.length;s++){ const it = ain[s]; if (!it) continue; if (invInsert(st.inv, it.k, 1)){ takeOne(ain, s); did = true; invChanged(x,y+1,z); break; } } }
+    if (isContainer(getId(tx,ty,tz))){
+      for (let s=0;s<st.inv.length;s++){ const it = st.inv[s]; if (!it) continue; if (insertInto(tx,ty,tz, it.k, 1)){ takeOne(st.inv, s); did = true; invChanged(tx,ty,tz); break; } } }
+    if (isContainer(getId(x,y+1,z))){ if (getId(x,y+1,z)!==BI.crafter) outer: for (const ain of contInvs(x,y+1,z))
+      for (let s=0;s<ain.length;s++){ const it = ain[s]; if (!it || it==='X') continue; if (invInsert(st.inv, it.k, 1)){ takeOne(ain, s); did = true; invChanged(x,y+1,z); break outer; } } }
     else if (!opaqueAt(x,y+1,z)){
+      if (hopperPullFromCart(x,y,z,st.inv)) did = true;
       for (const e of entities){ if (e.type!=='item' || e.dead || e.x<x || e.x>=x+1 || e.z<z || e.z>=z+1 || e.y<y+0.6 || e.y>=y+2) continue;
         const n = invInsert(st.inv, e.key, e.n||1); if (n){ e.n = (e.n||1) - n; if (e.n <= 0) removeEntity(e); did = true; } }
     }
@@ -1821,10 +1872,13 @@ function railNeighbor(x,y,z,id,st){
 // ---------- minecarts ----------
 const DV2 = {[E]:[1,0],[Wd]:[-1,0],[S]:[0,1],[Nn]:[0,-1]};
 const RAIL_ENDS = {ns:[Nn,S], ew:[E,Wd], asc_n:[Nn,S], asc_s:[S,Nn], asc_e:[E,Wd], asc_w:[Wd,E], se:[S,E], sw:[S,Wd], ne:[Nn,E], nw:[Nn,Wd]};
-function spawnCart(x,y,z){
-  const e = {type:'cart', x:x+0.5, y, z:z+0.5, px:x+0.5, py:y, pz:z+0.5, vx:0, vy:0, vz:0, hw:0.49, h:0.7, mob:false, dir:[0,1]};
-  const g = singleBlockGeometry(BI.cart_model, null, [1,0]); g.translate(-0.5,0,-0.5);
-  e.mesh = new THREE.Mesh(g, matEntity); scene.add(e.mesh); entities.push(e); return e;
+function spawnCart(x,y,z,kind='normal'){
+  const e = {type:'cart', kind, x:x+0.5, y, z:z+0.5, px:x+0.5, py:y, pz:z+0.5, vx:0, vy:0, vz:0, hw:0.49, h:0.7, mob:false, dir:[0,1], cd:0, fuse:0};
+  if (kind==='hopper') e.inv = Array(5).fill(null);
+  const g = singleBlockGeometry(cartKindModel(kind), null, [1,0]); g.translate(-0.5,0,-0.5);
+  e.mesh = new THREE.Mesh(g, matEntity); scene.add(e.mesh); entities.push(e);
+  if (kind==='tnt'){ e.flash = new THREE.Mesh(new THREE.BoxGeometry(0.75,0.75,0.65), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.55, depthWrite:false})); e.flash.position.y = 0.48; e.flash.visible = false; e.mesh.add(e.flash); }
+  return e;
 }
 const cartCells = new Map();
 function tickCart(e){
@@ -1888,6 +1942,7 @@ function tickTripwire(ents){
       if (id===BI.tripwire){ const ci = IX(cx,y,cz); strings.push(ci); if (occ.has(ci)) on = true; continue; }
       if (id===BI.tripwire_hook && getSt(cx,y,cz).a===d) ok = true; break; }
     if (!ok || !strings.length){ ok = strings.length > 0 && ok; on = false; }
+    if (st.pulse > gameTime) on = true;
     if (st.on !== on || st.att !== ok){ setBlock(x,y,z,BI.tripwire_hook,{...st, on, att:ok}); sfx(on ? 'click_on' : 'click_off', x,y,z); if (on) vibrate(x+0.5,y+0.5,z+0.5,10); }
     for (const ci of strings){ const s = states.get(ci); if (s && s.on !== on){ states.set(ci, {...s, on}); const [a,b,c] = unIX(ci); markSecAround(a,b,c); } }
   }
@@ -1927,6 +1982,126 @@ function hitTarget(x,y,z,face,p){
   const st = getSt(x,y,z); setBlock(x,y,z,BI.target,{...(st||{}), p:pw}); scheduleTick(x,y,z,8); drain(); sfx('target',x,y,z);
   msg('เป้าได้ไฟ ' + pw);
 }
+// ===== 42-phase4.js =====
+// ======================================================================
+// Redstone Engine, phase 4: double chests, crafter + recipes, lightning rod + thunder,
+// TNT / hopper minecarts, item frame reading
+// ======================================================================
+// ---------- container access (double chests, crafter rules) ----------
+function chestPartner(x,y,z){ const st = getSt(x,y,z); if (!st || !(st.pair >= 0)) return null; const d = DIRS[st.pair]; const px_ = x+d[0], pz = z+d[2];
+  const ps = getSt(px_,y,pz); return (getId(px_,y,pz)===BI.chest && ps && ps.pair===opp(st.pair)) ? [px_,y,pz] : null; }
+function contInvs(x,y,z){
+  const st = getSt(x,y,z); if (!st || !st.inv) return [];
+  if (ids[IX(x,y,z)]===BI.chest){ const p = chestPartner(x,y,z); if (p){ const ps = getSt(...p); return (p[0] < x || p[2] < z) ? [ps.inv, st.inv] : [st.inv, ps.inv]; } }
+  return [st.inv];
+}
+function insertInto(x,y,z,k,n){
+  const id = getId(x,y,z);
+  if (id===BI.crafter){ // crafter: one item into the open slot holding the fewest
+    const inv = getSt(x,y,z).inv; let best = -1;
+    for (let i=0;i<9;i++){ const s = inv[i]; if (s==='X') continue; if (s && (s.k!==k || s.n>=MAXSTACK(k))) continue; const c = s ? s.n : 0; if (best<0 || c < (inv[best] ? inv[best].n : 0)) best = i; }
+    if (best < 0) return 0; if (inv[best]) inv[best].n++; else inv[best] = {k, n:1}; return 1;
+  }
+  let left = n; for (const inv of contInvs(x,y,z)){ left -= invInsert(inv, k, left); if (!left) break; } return n - left;
+}
+function contSignal(x,y,z){
+  const id = getId(x,y,z);
+  if (id===BI.crafter) return getSt(x,y,z).inv.filter(Boolean).length;
+  const all = [].concat(...contInvs(x,y,z)); return invSignal(all);
+}
+function chestNeighbor(x,y,z,st){
+  if (!(st.pair >= 0)) return;
+  if (!chestPartner(x,y,z)) setBlock(x,y,z,BI.chest,{...st, pair:-1});
+}
+function tryPairChest(x,y,z){
+  const st = getSt(x,y,z); if (!st || st.pair >= 0) return; st.pair = -1;
+  for (const d of [RIGHT_OF[st.f], opp(RIGHT_OF[st.f])]){
+    const nx = x+DIRS[d][0], nz = z+DIRS[d][2]; const ns = getSt(nx,y,nz);
+    if (getId(nx,y,nz)===BI.chest && ns.f===st.f && ns.pair < 0){ setBlock(x,y,z,BI.chest,{...st, pair:d}); setBlock(nx,y,nz,BI.chest,{...ns, pair:opp(d)}); return; }
+  }
+}
+
+// ---------- crafter ----------
+const RECIPES = [
+  {p:['DDD','DDD','DDD'], key:{D:'dust'}, out:['sig_block',1]},
+  {p:['S'], key:{S:'sig_block'}, out:['dust',9]},
+  {p:['SS','SS'], key:{S:'stone'}, out:['stone_bricks',4]},
+  {p:['SS','SS'], key:{S:'sand'}, out:['sandstone',1]},
+  {p:[' D ','DGD',' D '], key:{D:'dust',G:'glowstone'}, out:['lamp',1]},
+  {p:['PPP'], key:{P:'planks_oak'}, out:['slab_planks_oak',6]},
+  {p:['SSS'], key:{S:'stone'}, out:['slab_stone',6]},
+  {p:['P  ','PP ','PPP'], key:{P:'planks_oak'}, out:['stairs_planks_oak',4]},
+  {p:['CC','CC'], key:{C:'cobblestone'}, out:['stone',4]},
+  {p:['I I','III'], key:{I:'iron_block'}, out:['minecart_item',9]},
+  ...WOODS.map(w => ({p:['L'], key:{L:'log_'+w[0]}, out:['planks_'+w[0],4]})),
+];
+function gridKeys(inv){ return inv.map(s => (s && s !== 'X') ? s.k : null); }
+function normGrid(g){ // g: 9 keys -> trimmed rows of strings with key list
+  let r0=3,r1=-1,c0=3,c1=-1; for (let i=0;i<9;i++) if (g[i]){ const r=Math.floor(i/3), c=i%3; r0=Math.min(r0,r); r1=Math.max(r1,r); c0=Math.min(c0,c); c1=Math.max(c1,c); }
+  if (r1 < 0) return null; const rows = []; for (let r=r0;r<=r1;r++){ const row = []; for (let c=c0;c<=c1;c++) row.push(g[r*3+c]); rows.push(row); } return rows;
+}
+function matchRecipe(inv){
+  const g = normGrid(gridKeys(inv)); if (!g) return null;
+  for (const rc of RECIPES){ if (rc.p.length !== g.length || rc.p[0].length !== g[0].length) continue;
+    let ok = true; for (let r=0;r<g.length && ok;r++) for (let c=0;c<g[0].length;c++){ const ch = rc.p[r][c]; const want = ch===' ' ? null : rc.key[ch]; if (want !== g[r][c]){ ok = false; break; } }
+    if (ok) return rc; }
+  return null;
+}
+function craftNow(x,y,z,st){
+  const rc = matchRecipe(st.inv);
+  if (!rc){ sfx('click_off',x,y,z); return; }
+  for (let i=0;i<9;i++){ const s = st.inv[i]; if (s && s!=='X'){ s.n--; if (s.n<=0) st.inv[i] = null; } }
+  const f = DIRS[st.f]; const fx=x+f[0], fy=y+f[1], fz=z+f[2]; let [k,n] = rc.out;
+  if (isContainer(getId(fx,fy,fz))) n -= insertInto(fx,fy,fz,k,n), invChanged(fx,fy,fz);
+  if (n > 0) dropItem(k, x+0.5+f[0]*0.7, y+0.5+f[1]*0.7-0.125, z+0.5+f[2]*0.7, f[0]*3, f[1]*3+1, f[2]*3, n);
+  setBlock(x,y,z,BI.crafter,{...st, lit:true}); scheduleTick(x,y,z,6); invChanged(x,y,z); sfx('craft',x,y,z); vibrate(x+0.5,y+0.5,z+0.5,10);
+}
+
+// ---------- lightning rod + thunder ----------
+let weather = 'clear', nextStrike = 0, flashT = 0;
+function setWeather(w){ weather = w; nextStrike = gameTime + 60; }
+function strike(){
+  let best = null;
+  for (const [i,st] of states){ if (ids[i]!==BI.lightning_rod) continue; const [x,y,z] = unIX(i); if (!best || y > best[1]) best = [x,y,z]; }
+  let tx, ty, tz;
+  if (best){ [tx,ty,tz] = best; const st = getSt(tx,ty,tz); setBlock(tx,ty,tz,BI.lightning_rod,{...st, on:true}); scheduleTick(tx,ty,tz,8); drain(); }
+  else { tx = clamp(Math.floor(P.x + (Math.random()-0.5)*80), 0, W-1); tz = clamp(Math.floor(P.z + (Math.random()-0.5)*80), 0, W-1); ty = H-1; while (ty > 0 && getId(tx,ty,tz)===AIR) ty--; }
+  showBolt(tx+0.5, ty+1, tz+0.5); flashT = 0.35; sfx('thunder', tx,ty,tz); vibrate(tx+0.5,ty+1,tz+0.5,14);
+}
+function tickWeather(){ if (weather !== 'thunder') return; if (gameTime >= nextStrike){ strike(); nextStrike = gameTime + 160 + Math.floor(Math.random()*400); } }
+
+// ---------- special minecarts ----------
+function cartKindModel(kind){ return kind==='tnt' ? BI.cart_tnt_model : kind==='hopper' ? BI.cart_hopper_model : BI.cart_model; }
+function tickCartExtra(e){
+  if (e.dead) return;
+  const cx = Math.floor(e.x), cy = Math.floor(e.y + 0.05), cz = Math.floor(e.z);
+  let rc = isRail(getId(cx,cy,cz)) ? [cx,cy,cz] : isRail(getId(cx,cy-1,cz)) ? [cx,cy-1,cz] : null;
+  const onAct = rc && KIND[getId(...rc)]==='arail' && getSt(...rc).on;
+  if (e.kind==='tnt'){
+    if (onAct && !e.fuse) e.fuse = 80;
+    if (e.fuse){ e.fuse--; if (e.flash) e.flash.visible = Math.floor(e.fuse/4)%2===0; if (e.fuse % 3 === 0) spawnP(e.x, e.y+0.9, e.z, 0, 0.6, 0, [0.4,0.4,0.4], 0.12, 0.8, -0.2);
+      if (e.fuse <= 0){ removeEntity(e); explode(e.x, e.y+0.4, e.z, 4 + Math.min(1.5, Math.hypot(e.vx,e.vz)/6)); } }
+  }
+  if (e.kind==='hopper'){
+    e.locked = !!onAct; if (e.locked) return;
+    if (e.cd > 0){ e.cd--; return; }
+    let did = false; const ay = rc ? rc[1] + 1 : cy + 1;
+    if (isContainer(getId(cx,ay,cz)) && getId(cx,ay,cz)!==BI.crafter){
+      outer: for (const ain of contInvs(cx,ay,cz)) for (let s=0;s<ain.length;s++){ const it = ain[s]; if (!it || it==='X') continue; if (invInsert(e.inv, it.k, 1)){ takeOne(ain, s); did = true; invChanged(cx,ay,cz); break outer; } }
+    }
+    for (const it of entities){ if (it.type!=='item' || it.dead || Math.abs(it.x-e.x) > 0.75 || Math.abs(it.z-e.z) > 0.75 || it.y < e.y-0.2 || it.y > e.y+1.5) continue;
+      const n = invInsert(e.inv, it.key, it.n||1); if (n){ it.n = (it.n||1) - n; if (it.n <= 0) removeEntity(it); did = true; } }
+    if (did){ e.cd = 4; worldDirty = true; if (contOpen && contOpen.e===e) drawCont(); }
+  }
+}
+function hopperPullFromCart(x,y,z,inv){ // a hopper block pulls from a hopper minecart in the cell above
+  for (const e of entities){ if (e.type!=='cart' || e.kind!=='hopper' || e.dead) continue;
+    if (Math.floor(e.x)!==x || Math.floor(e.z)!==z || Math.abs(e.y - (y+1)) > 0.3) continue;
+    for (let s=0;s<e.inv.length;s++){ const it = e.inv[s]; if (!it) continue; if (invInsert(inv, it.k, 1)){ takeOne(e.inv, s); if (contOpen && contOpen.e===e) drawCont(); return true; } }
+  }
+  return false;
+}
+function cartInRail(x,y,z){ for (const e of entities){ if (e.type==='cart' && !e.dead && Math.floor(e.x)===x && Math.floor(e.z)===z && Math.abs(Math.floor(e.y+0.05)-y) <= 0) return e; } return null; }
 // ===== 45-entities.js =====
 // ======================================================================
 // Physics + Entities (player, primed TNT, falling blocks, dropped items)
@@ -2057,9 +2232,11 @@ function explode(cx,cy,cz,power){
       const d = Math.hypot(x+0.5-cx, y+0.5-cy, z+0.5-cz); if (d > r*(0.7+Math.random()*0.45)) continue;
       if (B[id].push==='block' || id===BI.obsidian || id===BI.bedrock) continue;
       if (B[id].tnt){ setBlock(x,y,z,AIR,null); primeTNT(x,y,z, 10 + Math.floor(Math.random()*20)); continue; }
+      if (B[id].name==='item_frame') removeFrameMesh(IX(x,y,z));
       breakBlock(x,y,z,false);
     }
   }
+  for (const e of entities) if (e.type==='cart' && e.kind==='tnt' && !e.fuse && !e.dead && Math.hypot(e.x-cx,e.y-cy,e.z-cz) < r*2) e.fuse = 10 + Math.floor(Math.random()*20);
   for (const e of [P, ...entities]){ const dx = e.x-cx, dy = e.y+e.h/2-cy, dz = e.z-cz; const d = Math.hypot(dx,dy,dz); if (d < r*2 && d > 0.01){ const f = (1 - d/(r*2)) * 22; e.vx += dx/d*f; e.vy += dy/d*f*0.8 + 3; e.vz += dz/d*f; if (e===P) P.onGround = false; } }
 }
 function tickEntities(){
@@ -2072,7 +2249,7 @@ function tickEntities(){
     } else if (e.type==='fall'){
       e.vy -= 0.04*TPS*TPS*DT; moveEntity(e, 0, e.vy*DT, 0, false); e.vy *= 0.98;
       if (e.onGround){ removeEntity(e); const x = Math.floor(e.x), y = Math.round(e.y), z = Math.floor(e.z); const cur = getId(x,y,z); if (cur===AIR || B[cur].push==='destroy'){ if (cur!==AIR) breakBlock(x,y,z,false); setBlock(x,y,z,e.id,null); sfxPlace(e.id); } }
-    } else if (e.type==='cart'){ tickCart(e);
+    } else if (e.type==='cart'){ tickCart(e); tickCartExtra(e);
     } else if (e.type==='proj'){ tickProjectile(e);
     } else if (e.type==='item'){
       e.age++; e.vy -= 0.04*TPS*TPS*DT; moveEntity(e, e.vx*DT, e.vy*DT, e.vz*DT, false); e.vx *= 0.9; e.vz *= 0.9; e.vy *= 0.98;
@@ -2111,6 +2288,9 @@ function breakBlock(x,y,z, fx){
   if (d.piston && st.ext){ const f = DIRS[st.f]; if (getId(x+f[0],y+f[1],z+f[2])===HEAD) setBlock(x+f[0],y+f[1],z+f[2],AIR,null); }
   if (id===HEAD){ const f = DIRS[opp(st.f)]; const bid = getId(x+f[0],y+f[1],z+f[2]); if (B[bid].piston) setBlock(x+f[0],y+f[1],z+f[2],AIR,null); }
   if (d.sign) removeSignMesh(IX(x,y,z));
+  if (id===BI.item_frame){ removeFrameMesh(IX(x,y,z)); if (st && st.item) dropItem(st.item, x+0.5, y+0.5, z+0.5, 0, 1, 0); }
+  if (id===BI.tripwire) for (const hi of beSets.hook){ const [hx,hy,hz] = unIX(hi); if (hy===y && (hx===x || hz===z) && Math.abs(hx-x)+Math.abs(hz-z) <= 41){ const hs = states.get(hi); if (hs) hs.pulse = gameTime + 10; } }
+  if (id===BI.chest){ const pr = st && st.pair >= 0 && DIRS[st.pair] ? [x+DIRS[st.pair][0], y, z+DIRS[st.pair][2]] : null; if (pr && getId(...pr)===BI.chest) setBlock(pr[0],pr[1],pr[2],BI.chest,{...getSt(...pr), pair:-1}); }
   if (st && st.inv) for (const it of st.inv) if (it) dropItem(it.k, x+0.5, y+0.5, z+0.5, (Math.random()-0.5)*2, 2, (Math.random()-0.5)*2, it.n);
   if (fx) vibrate(x+0.5,y+0.5,z+0.5,12);
 }
@@ -2187,6 +2367,8 @@ function sfx(name, x,y,z, extra){
     case 'door': sfxMat('wood', v, extra ? 1.0 : 0.85); osc('triangle', extra ? 300 : 260, extra ? 360 : 200, 0.25, 0.06*v); break;
     case 'iron_door': sfxMat('metal', v, extra ? 0.7 : 0.6); break;
     case 'bulb': osc('sine', 1200, 1500, 0.08, 0.08*v); break;
+    case 'craft': noise(0.1, 0.25*v, 'bandpass', 1400, 1.5); osc('square', 300, 200, 0.08, 0.05*v); break;
+    case 'thunder': noise(2.8, 0.9*v + 0.25, 'lowpass', 900, 0.4, 0, 50); osc('sine', 55, 30, 2.0, 0.5); noise(0.25, 0.7, 'highpass', 2500, 0.5); break;
     case 'sculk': osc('sine', 300, 900, 0.25, 0.08*v); osc('triangle', 1400, 700, 0.2, 0.04*v); break;
     case 'throw': noise(0.12, 0.2*v, 'bandpass', 1800, 1, 0, 900); break;
     case 'target': osc('triangle', 520, 380, 0.12, 0.15*v); noise(0.05, 0.2*v, 'lowpass', 900); break;
@@ -2399,7 +2581,7 @@ function stateText(id, st){
   const out = []; const k = KIND[id];
   if (k==='dust') out.push(`power=${st.p}`, `shape=${st.dot?'dot':'auto'}`);
   for (const [key,val] of Object.entries(st)){
-    if (['p','dot','text','busy','last','blk'].includes(key)) continue;
+    if (['p','dot','text','busy','last','blk','inv','cd','pulse'].includes(key)) continue;
     if (key==='f' || key==='a' || key==='wall') { if (val>=0) out.push(`${key==='f'?'facing':key==='a'?'attached':'wall'}=${DNAME[val]}`); continue; }
     out.push(`${key==='d'?'delay':key}=${val}`);
   }
@@ -2449,7 +2631,8 @@ function runCommand(line){
       drain(); pushUndo(rec); msg(`เติม ${rec.length} บล็อก`);
     } else if (c==='clear'){ hotbar.fill(null); storage.fill(null); drawHotbar(); msg('ล้างของในกระเป๋าแล้ว'); }
     else if (c==='give'){ const k = a[1]; if (!ITEM_BY[k]) throw 'ไม่รู้จักไอเทม ' + k; hotbar[firstEmptyHotbar()] = k; drawHotbar(); msg('ได้รับ ' + itemName(k)); }
-    else if (c==='help' || c==='') msg('/time set day|night|เลข · /tick freeze|unfreeze|step n|rate x · /fill x y z x y z บล็อก · /tp x y z · /give ไอเทม · /clear');
+    else if (c==='weather'){ const w = a[1]; if (!['clear','thunder'].includes(w)) throw 'ใช้ /weather clear หรือ /weather thunder'; setWeather(w); msg(w==='thunder' ? 'พายุฟ้าคะนองเริ่มแล้ว (สายล่อฟ้าจะโดนฟ้าผ่า)' : 'ฟ้าเปิดแล้ว'); }
+    else if (c==='help' || c==='') msg('/time set day|night|เลข · /tick freeze|unfreeze|step n|rate x · /fill x y z x y z บล็อก · /tp x y z · /give ไอเทม · /clear · /weather clear|thunder');
     else throw 'ไม่รู้จักคำสั่ง /' + c;
   } catch (err){ msg(String(err)); }
 }
@@ -2502,52 +2685,83 @@ function drawPowerNumbers(){
 }
 // ===== 61-container-ui.js =====
 // ======================================================================
-// UI: container windows (chest, hopper, dispenser, dropper) + held item in hand
+// UI: container windows (chest / double chest, hopper, dispenser, dropper, crafter, hopper minecart)
+//     + item frame display + held item in hand
 // ======================================================================
-let contOpen = null;
-const CONT_COLS = {chest:9, hopper:5, dispenser:3, dropper:3};
-function openContainer(x,y,z){ contOpen = [x,y,z]; drawCont(); $('cont').classList.remove('hidden'); document.exitPointerLock(); sfx('door',x,y,z,true); }
+let contOpen = null;   // {p:[x,y,z]} or {e:entity}
+const CONT_COLS = {chest:9, hopper:5, dispenser:3, dropper:3, crafter:3};
+function openContainer(x,y,z){ contOpen = {p:[x,y,z]}; drawCont(); $('cont').classList.remove('hidden'); document.exitPointerLock(); sfx('door',x,y,z,true); }
+function openCartContainer(e){ contOpen = {e}; drawCont(); $('cont').classList.remove('hidden'); document.exitPointerLock(); sfx('door'); }
+function contInfo(){
+  if (!contOpen) return null;
+  if (contOpen.e){ const e = contOpen.e; if (e.dead) return null; return {invs:[e.inv], cols:5, title:'รถรางฮอปเปอร์' + (e.locked ? ' (ถูกล็อก)' : ''), changed(){ worldDirty = true; }}; }
+  const [x,y,z] = contOpen.p; const id = getId(x,y,z); const st = getSt(x,y,z); if (!st || !st.inv) return null;
+  const invs = contInvs(x,y,z);
+  return {invs, cols: CONT_COLS[B[id].name] || 9, crafter: id===BI.crafter, st,
+    title: (invs.length > 1 ? 'หีบใหญ่' : B[id].th) + (KIND[id]==='hopper' && st.lock ? ' (ถูกล็อกด้วยไฟ)' : ''), changed(){ invChanged(x,y,z); }};
+}
 function closeCont(relock){
   const at = contOpen; contOpen = null; $('cont').classList.add('hidden'); tooltip.classList.add('hidden');
   if (cursor){ const i = hotbar.indexOf(null); if (i>=0) hotbar[i] = cursor; setCursor(null); }
-  drawHotbar(); if (at) sfx('door',at[0],at[1],at[2],false);
+  drawHotbar(); if (at && at.p) sfx('door',at.p[0],at.p[1],at.p[2],false);
   if (relock) lock(); else showMenu('m-main');
 }
-function cslot(it, attrs){ return `<div class="slot" ${attrs}>${it ? `<img src="${ICONS[it.k]}" alt=""><span class="cnt">${it.n>1?it.n:''}</span>` : ''}</div>`; }
+function cslot(it, attrs){
+  if (it === 'X') return `<div class="slot" ${attrs} data-tip="ช่องปิด|คลิกเพื่อเปิดช่อง" style="background:#5a5650"><svg width="60%" height="60%" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke="#2a2723" stroke-width="1.4"/></svg></div>`;
+  return `<div class="slot" ${attrs}>${it ? `<img src="${ICONS[it.k]}" alt=""><span class="cnt">${it.n>1?it.n:''}</span>` : ''}</div>`;
+}
 function drawCont(){
-  if (!contOpen) return; const [x,y,z] = contOpen; const id = getId(x,y,z); const st = getSt(x,y,z);
-  if (!st || !st.inv){ closeCont(false); return; }
-  const cols = CONT_COLS[B[id].name] || 9;
-  $('conttitle').textContent = B[id].th + (KIND[id]==='hopper' && st.lock ? ' (ถูกล็อกด้วยไฟ)' : '');
-  const g = $('contgrid'); g.style.display = 'grid'; g.style.gridTemplateColumns = `repeat(${cols}, calc(18*var(--u)))`; g.style.justifyContent = 'center';
-  g.innerHTML = st.inv.map((it,i)=>cslot(it, `data-ci="${i}" data-k="${it?it.k:''}"`)).join('');
+  const info = contInfo(); if (!info){ if (contOpen) closeCont(false); return; }
+  $('conttitle').textContent = info.title;
+  const g = $('contgrid'); g.style.display = 'grid'; g.style.gridTemplateColumns = `repeat(${info.cols}, calc(18*var(--u)))`; g.style.justifyContent = 'center';
+  const flat = [].concat(...info.invs);
+  let html = flat.map((it,i)=>cslot(it, `data-ci="${i}" data-k="${it && it!=='X' ? it.k : ''}"`)).join('');
+  g.innerHTML = html;
+  let extra = '';
+  if (info.crafter){ const rc = matchRecipe(info.st.inv); extra = rc ? `ผลลัพธ์เมื่อได้ไฟ: ${itemName(rc.out[0])} x${rc.out[1]}` : 'ยังไม่ตรงสูตร · คลิกช่องว่างเพื่อปิดช่อง'; }
+  $('conttitle').textContent = info.title + (extra ? ' · ' + extra : '');
   $('contstore').innerHTML = storage.map((k,i)=>slotHTML(k, `data-s="${i}" data-k="${k||''}"`)).join('');
   $('conthot').innerHTML = hotbar.map((k,i)=>slotHTML(k, `data-h="${i}" data-k="${k||''}"`)).join('');
 }
 $('cont').addEventListener('mousedown', e=>{
-  const s = e.target.closest('.slot'); if (!s || !contOpen) return; e.preventDefault();
-  const [x,y,z] = contOpen; const st = getSt(x,y,z); if (!st || !st.inv) return; const inv = st.inv;
+  const s = e.target.closest('.slot'); const info = contInfo(); if (!s || !info) return; e.preventDefault();
   const shift = e.shiftKey, right = e.button===2;
   if (s.dataset.ci !== undefined){
-    const i = +s.dataset.ci; const it = inv[i];
-    if (shift){ if (it){ hotbar[firstEmptyHotbar()] = it.k; inv[i] = null; } }
+    let ci = +s.dataset.ci; let part = 0; while (ci >= info.invs[part].length){ ci -= info.invs[part].length; part++; }
+    const inv = info.invs[part]; const it = inv[ci];
+    if (it === 'X'){ inv[ci] = null; }
+    else if (info.crafter && !it && !cursor){ inv[ci] = 'X'; }
+    else if (shift){ if (it){ hotbar[firstEmptyHotbar()] = it.k; inv[ci] = null; } }
     else if (right){
-      if (cursor){ const max = MAXSTACK(cursor); if (!it){ inv[i] = {k:cursor, n:1}; cursorN--; } else if (it.k===cursor && it.n < max){ it.n++; cursorN--; } if (cursorN <= 0) setCursor(null); else setCursor(cursor, cursorN); }
-      else if (it){ const h = Math.ceil(it.n/2); setCursor(it.k, h); it.n -= h; if (!it.n) inv[i] = null; }
+      if (cursor){ const max = MAXSTACK(cursor); if (!it){ inv[ci] = {k:cursor, n:1}; cursorN--; } else if (it.k===cursor && it.n < max){ it.n++; cursorN--; } if (cursorN <= 0) setCursor(null); else setCursor(cursor, cursorN); }
+      else if (it){ const h = Math.ceil(it.n/2); setCursor(it.k, h); it.n -= h; if (!it.n) inv[ci] = null; }
     } else {
       if (cursor){ const max = MAXSTACK(cursor);
-        if (!it){ inv[i] = {k:cursor, n:Math.min(cursorN, max)}; setCursor(null); }
+        if (!it){ inv[ci] = {k:cursor, n:Math.min(cursorN, max)}; setCursor(null); }
         else if (it.k===cursor){ const a = Math.min(max - it.n, cursorN); it.n += a; const left = cursorN - a; if (left > 0) setCursor(cursor, left); else setCursor(null); }
-        else { const old = {...it}; inv[i] = {k:cursor, n:Math.min(cursorN, max)}; setCursor(old.k, old.n); }
-      } else if (it){ setCursor(it.k, it.n); inv[i] = null; }
+        else { const old = {...it}; inv[ci] = {k:cursor, n:Math.min(cursorN, max)}; setCursor(old.k, old.n); }
+      } else if (it){ setCursor(it.k, it.n); inv[ci] = null; }
     }
-    invChanged(x,y,z); drawCont(); drawHotbar(); return;
+    info.changed(); drawCont(); drawHotbar(); return;
   }
   const arr = s.dataset.h !== undefined ? hotbar : storage; const idx = +(s.dataset.h ?? s.dataset.s);
-  if (shift){ if (arr[idx]){ invInsert(inv, arr[idx], MAXSTACK(arr[idx])); invChanged(x,y,z); } drawCont(); return; }
+  if (shift){ if (arr[idx]){ let left = MAXSTACK(arr[idx]); for (const inv of info.invs){ if (info.crafter) break; left -= invInsert(inv, arr[idx], left); if (!left) break; } if (info.crafter){ const inv = info.invs[0]; const j = inv.indexOf(null); if (j>=0) inv[j] = {k:arr[idx], n:MAXSTACK(arr[idx])}; } info.changed(); } drawCont(); return; }
   const prev = arr[idx]; arr[idx] = cursor; setCursor(prev); drawCont(); drawHotbar();
 });
 $('cont').addEventListener('contextmenu', e=>e.preventDefault());
+
+// ---------- item frames: the held item shows as a picture ----------
+const frameMeshes = new Map();
+function removeFrameMesh(i){ const m = frameMeshes.get(i); if (m){ scene.remove(m); m.material.map && m.material.map.dispose(); frameMeshes.delete(i); } }
+function updateFrameMesh(i){
+  removeFrameMesh(i); if (ids[i]!==BI.item_frame) return; const st = states.get(i); if (!st || !st.item || !ICONS[st.item]) return;
+  const tex = new THREE.TextureLoader().load(ICONS[st.item]); tex.magFilter = THREE.NearestFilter;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.5), new THREE.MeshBasicMaterial({map:tex, transparent:true, alphaTest:0.3}));
+  const [x,y,z] = unIX(i); const a = DIRS[st.a];
+  m.position.set(x+0.5 + a[0]*(0.5-1.6/16), y+0.5, z+0.5 + a[2]*(0.5-1.6/16));
+  m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(-a[0], -a[2]); m.rotation.z = -st.rot*Math.PI/4;
+  scene.add(m); frameMeshes.set(i, m);
+}
 
 // ---------- held item ----------
 const handScene = new THREE.Scene();
@@ -2585,6 +2799,20 @@ function renderHand(dt, moving){
   renderer.autoClear = false; renderer.clearDepth(); renderer.render(handScene, handCam); renderer.autoClear = true;
 }
 addEventListener('resize', ()=>{ handCam.aspect = innerWidth/innerHeight; handCam.updateProjectionMatrix(); });
+
+// ---------- lightning bolt + rain ----------
+const bolts = [];
+function showBolt(x,y,z){
+  const pts = []; let cx = x, cz = z; for (let yy = H+40; yy > y; yy -= 4){ pts.push(cx, yy, cz); cx += (Math.random()-0.5)*2.2; cz += (Math.random()-0.5)*2.2; } pts.push(x, y, z);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts,3));
+  const m = new THREE.Line(g, new THREE.LineBasicMaterial({color:0xeef4ff})); m.userData.t = 0.35; scene.add(m); bolts.push(m);
+  for (let k=0;k<20;k++) spawnP(x, y+0.2, z, (Math.random()-0.5)*5, Math.random()*5, (Math.random()-0.5)*5, [0.8,0.9,1], 0.12, 0.5, 8, 1.2);
+}
+function updateWeatherFx(dt){
+  for (let k=bolts.length-1;k>=0;k--){ const b = bolts[k]; b.userData.t -= dt; b.visible = Math.random() > 0.25; if (b.userData.t <= 0){ scene.remove(b); b.geometry.dispose(); bolts.splice(k,1); } }
+  if (weather === 'thunder'){ const n = Math.floor(dt*900); for (let k=0;k<n;k++){ const rx = P.x + (Math.random()-0.5)*40, rz = P.z + (Math.random()-0.5)*40; spawnP(rx, P.y + 14 + Math.random()*6, rz, 0, -22, 0, [0.55,0.62,0.78], 0.05, 0.9, 0); } }
+  flashT = Math.max(0, flashT - dt);
+}
 // ===== 70-main.js =====
 // ======================================================================
 // Interaction, Input, Save, Example worlds, Main loop
@@ -2663,7 +2891,7 @@ function playerIntersects(x,y,z,id,st){
 }
 function place(hit, key){
   if (!key) return false;
-  if (key==='minecart_item'){ if (B[getId(hit.x,hit.y,hit.z)].rail){ spawnCart(hit.x,hit.y,hit.z); sfx('rail',hit.x,hit.y,hit.z); return true; } return false; }
+  if (key.endsWith('minecart_item')){ if (B[getId(hit.x,hit.y,hit.z)].rail){ spawnCart(hit.x,hit.y,hit.z, key==='tnt_minecart_item' ? 'tnt' : key==='hopper_minecart_item' ? 'hopper' : 'normal'); sfx('rail',hit.x,hit.y,hit.z); return true; } return false; }
   if (key==='snowball_item') return false;
   if (key==='igniter_item'){ if (KIND[getId(hit.x,hit.y,hit.z)]==='tnt'){ pushUndo([snap(hit.x,hit.y,hit.z)]); setBlock(hit.x,hit.y,hit.z,AIR,null); primeTNT(hit.x,hit.y,hit.z,80); drain(); return true; } return false; }
   const id = BI[key]; const def = B[id];
@@ -2692,13 +2920,14 @@ function place(hit, key){
   if (!supported(x,y,z,id,st || {})) return false;
   if (playerIntersects(x,y,z,id,st)) return false;
   pushUndo([snap(x,y,z)]);
-  setBlock(x,y,z,id,st); sfxPlace(id); vibrate(x+0.5,y+0.5,z+0.5,13); drain();
+  setBlock(x,y,z,id,st); sfxPlace(id); vibrate(x+0.5,y+0.5,z+0.5,13); if (id===BI.chest && !P.sneak) tryPairChest(x,y,z); drain();
   if (def.sign) openSign(IX(x,y,z));
   return true;
 }
 function use(hit){
   const {x,y,z} = hit; const id = getId(x,y,z); const st = getSt(x,y,z); const d = B[id]; const k = KIND[id];
   if (isContainer(id)){ openContainer(x,y,z); return true; }
+  if (k==='frame'){ const held = hotbar[sel]; if (!st.item){ if (!held) return false; setBlock(x,y,z,id,{...st, item:held, rot:0}); } else setBlock(x,y,z,id,{...st, rot:(st.rot+1)%8}); updateFrameMesh(IX(x,y,z)); sfx('click_on',x,y,z); drain(); return true; }
   if (['lever','button','door','trap','gate','note','bell'].includes(k)) vibrate(x+0.5,y+0.5,z+0.5,10);
   if (k==='lever'){ setBlock(x,y,z,id,{...st, on:!st.on}); sfx('lever',x,y,z,!st.on); drain(); return true; }
   if (k==='button'){ if (!st.on){ setBlock(x,y,z,id,{...st, on:true}); scheduleTick(x,y,z,d.pressLen); sfx('click_on',x,y,z); drain(); } return true; }
@@ -2716,7 +2945,9 @@ function use(hit){
 function breakAt(hit){
   const {x,y,z} = hit; const id = getId(x,y,z); if (id===AIR) return;
   if (y===0 && id===BI.bedrock) return;
-  const st = getSt(x,y,z); const rec = [snap(x,y,z)];
+  const st = getSt(x,y,z);
+  if (id===BI.item_frame && st.item){ setBlock(x,y,z,id,{...st, item:null, rot:0}); removeFrameMesh(IX(x,y,z)); sfx('click_off',x,y,z); drain(); return; }
+  const rec = [snap(x,y,z)];
   if (B[id].door) rec.push(snap(x, st.top ? y-1 : y+1, z));
   if (B[id].piston && st.ext){ const f = DIRS[st.f]; rec.push(snap(x+f[0],y+f[1],z+f[2])); }
   if (id===HEAD){ const f = DIRS[opp(st.f)]; rec.push(snap(x+f[0],y+f[1],z+f[2])); }
@@ -2790,7 +3021,8 @@ function serialize(){
     const st = states.get(i); blocks.push(st ? [i, B[id].name, st] : [i, B[id].name]);
   }
   const sched = heap.map(e=>[e.t-gameTime, e.p, e.i]);
-  return {game:'glowwire', v:2, blocks, sched, gameTime, timeOfDay, player:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,fly:P.fly}, hotbar, storage};
+  const carts = entities.filter(e=>e.type==='cart' && !e.dead).map(e=>({kind:e.kind, x:e.x, y:e.y, z:e.z, inv:e.inv||null}));
+  return {game:'glowwire', v:2, blocks, sched, carts, weather, gameTime, timeOfDay, player:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,fly:P.fly}, hotbar, storage};
 }
 function baseId(y){ return y===0 ? BI.bedrock : y<3 ? BI.dirt : y===3 ? BI.grass_block : AIR; }
 function saveWorld(show){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); worldDirty = false; if (show) msg('บันทึกโลกแล้ว'); } catch(e){ msg('บันทึกไม่ได้: พื้นที่ในเบราว์เซอร์เต็มหรือถูกปิดไว้'); } }
@@ -2801,10 +3033,12 @@ function clearRuntime(){
   for (const e of entities) scene.remove(e.mesh); entities.length = 0;
   for (const v of [...movingVisuals]) removeMoveVisual(v);
   for (const i of [...signMeshes.keys()]) removeSignMesh(i);
+  for (const i of [...frameMeshes.keys()]) removeFrameMesh(i);
+  weather = 'clear';
   undoStack.length = 0; pendingVib.length = 0; activeDetectors.clear(); P.riding = null;
 }
 function fillBase(){ ids.fill(AIR); states.clear(); for (let y=0;y<GROUND;y++){ const b = baseId(y); for (let z=0;z<W;z++) for (let x=0;x<W;x++) ids[IX(x,y,z)] = b; } }
-function finishLoad(){ rebuildBeSets(); relightAll(); for (let i=0;i<NSX*NSX*NSY;i++) secDirty.add(i); for (const [i,st] of states) if (B[ids[i]].sign) updateSignMesh(i); worldDirty = true; }
+function finishLoad(){ rebuildBeSets(); relightAll(); for (let i=0;i<NSX*NSX*NSY;i++) secDirty.add(i); for (const [i,st] of states){ if (B[ids[i]].sign) updateSignMesh(i); if (ids[i]===BI.item_frame) updateFrameMesh(i); } worldDirty = true; }
 function applySave(j){
   if (!j || j.game!=='glowwire' || !Array.isArray(j.blocks)) throw new Error('bad save');
   clearRuntime(); fillBase();
@@ -2815,6 +3049,8 @@ function applySave(j){
   if (Array.isArray(j.hotbar)) j.hotbar.forEach((k,i)=>hotbar[i] = ITEM_BY[k] ? k : null);
   if (Array.isArray(j.storage)) j.storage.forEach((k,i)=>storage[i] = ITEM_BY[k] ? k : null);
   finishLoad(); drawHotbar();
+  for (const c of (j.carts||[])){ const e = spawnCart(Math.floor(c.x), Math.floor(c.y), Math.floor(c.z), c.kind||'normal'); e.x = e.px = c.x; e.y = e.py = c.y; e.z = e.pz = c.z; if (c.inv) e.inv = c.inv; }
+  setWeather(j.weather || 'clear');
 }
 function newWorld(){ clearRuntime(); fillBase(); gameTime = 0; timeOfDay = 1000; Object.assign(P, {x:64.5, y:GROUND, z:60.5, px:64.5, py:GROUND, pz:60.5, vx:0, vy:0, vz:0, yaw:0, pitch:-0.2, fly:false}); finishLoad(); }
 setInterval(()=>{ if (worldDirty) saveWorld(false); }, 30000);
@@ -2922,8 +3158,38 @@ const DEMOS = {
     for (const x of [40,41,42]) W_(x,G,cz2-3,'stone'); W_(42,G,cz2-2,'stone');
     W_(40,G+1,cz2-3,'repeater',{f:E, d:4}); W_(41,G+1,cz2-3,'repeater',{f:E, d:4}); W_(42,G+1,cz2-3,'dust'); W_(42,G+1,cz2-2,'repeater',{f:S, d:4});
     sign(38,G,cz2+2,['ปืน TNT','กดปุ่มแล้วถอยไป','ยิงไปทาง +X']);
+    // ---------- phase 4 demos (z 94 and beyond) ----------
+    const stacks = (list, size) => { const inv = Array(size).fill(null); list.forEach((x,i)=>inv[i] = x); return inv; };
+    // 21. double chest read by a comparator
+    W_(30,G,98,'chest',{f:Nn, pair:E, inv:stacks([{k:'stone',n:64},{k:'stone',n:64},{k:'bricks',n:64},{k:'glass',n:64},{k:'planks_oak',n:64},{k:'sand',n:64},{k:'gravel',n:64},{k:'clay',n:64},{k:'dirt',n:64},{k:'obsidian',n:64}],27)});
+    W_(31,G,98,'chest',{f:Nn, pair:Wd, inv:Array(27).fill(null)});
+    W_(30,G,97,'comparator',{f:Nn}); for (let z=96;z>=94;z--) W_(30,G,z,'dust'); W_(30,G,93,'lamp');
+    sign(32,G,100,['หีบใหญ่ 54 ช่อง','comparator อ่านความเต็ม']);
+    // 22. item frame lock: rotate the frame until the lamp lights (needs 6+)
+    W_(36,G,98,'stone'); W_(36,G,99,'item_frame',{a:Nn, item:'dust', rot:0}); W_(36,G,97,'comparator',{f:Nn});
+    for (let z=96;z>=92;z--) W_(36,G,z,'dust'); W_(36,G,91,'lamp');
+    sign(37,G,101,['กรอบรูปล็อก','คลิกขวาหมุนกรอบ','หมุนจนโคมติด']);
+    // 23. calibrated sculk sensor tuned to 10 (levers and buttons only)
+    W_(44,G,98,'calibrated_sculk',{f:Nn}); W_(44,G,105,'sig_block'); for (let z=104;z>=99;z--) W_(44,G,z,'dust'); W_(45,G,98,'lamp');
+    W_(41,G,98,'stone'); W_(41,G+1,98,'stone_button',{a:DOWN, f:E});
+    sign(42,G,100,['เซ็นเซอร์ปรับคลื่น 10','ฟังแค่เสียงกดปุ่ม/โยก','เสียงเดินไม่ทำงาน']);
+    // 24. crafter: 9 dust -> signal block into the chest
+    W_(52,G,98,'crafter',{f:E, inv:Array(9).fill(0).map(()=>({k:'dust', n:64}))}); W_(52,G+1,98,'stone_button',{a:DOWN, f:E}); W_(53,G,98,'chest',{f:Wd});
+    sign(52,G,100,['เครื่องคราฟต์','ฝุ่น 9 กอง = บล็อกสัญญาณ','กดปุ่มด้านบน']);
+    // 25. lightning rod -> lamp
+    W_(60,G,98,'stone'); W_(60,G+1,98,'lightning_rod',{a:DOWN}); W_(61,G,98,'lamp');
+    sign(60,G,100,['สายล่อฟ้า','พิมพ์ /weather thunder','แล้วรอฟ้าผ่า']);
+    // 26. TNT minecart: lever starts it, the powered activator rail lights the fuse
+    W_(69,G,98,'stone'); W_(69,G+1,98,'lever',{a:DOWN, f:E});
+    for (let x=70;x<=80;x++){ const t = x===70 ? 'powered_rail' : x===78 ? 'activator_rail' : 'rail'; W_(x,G,98,t); if (x===78) W_(x,G-1,98,'sig_block'); }
+    W_(81,G,98,'obsidian');
+    sign(70,G,100,['รถราง TNT','โยกคันโยกแล้วถอยไกลๆ','รางสั่งงานจุดชนวน']);
+    // 27. hopper minecart on a detector rail fills from the chest above; comparator reads the cart
+    W_(90,G,98,'detector_rail'); W_(90,G+1,98,'chest',{f:Nn, inv:stacks([{k:'stone',n:64},{k:'stone',n:64},{k:'bricks',n:64},{k:'glass',n:64},{k:'sand',n:64}],27)});
+    W_(91,G,98,'comparator',{f:E}); for (let x=92;x<=99;x++) W_(x,G,98,'dust'); W_(100,G,98,'lamp');
+    sign(90,G,100,['รถรางฮอปเปอร์','ดูดของจากหีบด้านบน','ไฟยาวขึ้นตามของในรถ']);
     Object.assign(P, {x:56.5, y:G, z:32.5, px:56.5, py:G, pz:32.5, yaw:Math.PI, pitch:-0.25});
-  }, after(){ scheduleTick(60,G,40,2); spawnCart(51,G,76); }},
+  }, after(){ scheduleTick(60,G,40,2); spawnCart(51,G,76); spawnCart(70,G,98,'tnt'); spawnCart(90,G,98,'hopper'); }},
   flat: {th:'โลกแบนว่างๆ', build(){ Object.assign(P, {x:64.5, y:G, z:64.5, px:64.5, py:G, pz:64.5, yaw:0, pitch:-0.2}); }},
 };
 // slime flying machine heading +x (layout found by simulating every 6-block arrangement in this engine)
@@ -2944,10 +3210,12 @@ const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function updateSky(){
   const ang = (timeOfDay/24000)*Math.PI*2; const sh = Math.sin(ang);
   const day = clamp((sh + 0.12) / 0.4, 0, 1); const dd = day*day*(3-2*day);
-  UNI.uDay.value = 0.16 + 0.84*dd;
+  const storm = weather==='thunder' ? 0.45 : 1; UNI.uDay.value = (0.16 + 0.84*dd) * (weather==='thunder' ? 0.6 : 1) + flashT*1.2;
   UNI.uSkyTint.value.set(lerp(0.55,1,dd), lerp(0.62,1,dd), lerp(0.95,1,dd));
   const top = _c1.setRGB(lerp(0.02,0.36,dd), lerp(0.03,0.60,dd), lerp(0.08,1.0,dd));
   const hor = _c2.setRGB(lerp(0.05,0.66,dd), lerp(0.06,0.82,dd), lerp(0.12,1.0,dd));
+  if (storm < 1){ const gr = (top.r+top.g+top.b)/3; top.setRGB(lerp(gr,top.r,storm), lerp(gr,top.g,storm), lerp(gr,top.b,storm)).multiplyScalar(0.6); const gh = (hor.r+hor.g+hor.b)/3; hor.setRGB(lerp(gh,hor.r,storm), lerp(gh,hor.g,storm), lerp(gh,hor.b,storm)).multiplyScalar(0.65); }
+  if (flashT > 0){ top.addScalar(flashT); hor.addScalar(flashT); }
   const sunset = Math.max(0, 1 - Math.abs(sh)/0.28) * (Math.cos(ang) > -2 ? 1 : 0);
   skyMat.uniforms.top.value.copy(top); skyMat.uniforms.hor.value.copy(hor).lerp(new THREE.Color(1.0,0.55,0.3), sunset*0.55);
   skyMat.uniforms.glow.value.setRGB(1.0*sunset, 0.45*sunset, 0.15*sunset);
@@ -2955,8 +3223,8 @@ function updateSky(){
   UNI.uFog.value.copy(skyMat.uniforms.hor.value);
   sunMesh.position.copy(sd).multiplyScalar(300); sunMesh.lookAt(0,0,0);
   moonMesh.position.copy(sd).multiplyScalar(-300); moonMesh.lookAt(0,0,0);
-  stars.material.opacity = clamp(1 - dd*1.6, 0, 1);
-  const cl = lerp(0.12, 1, dd); cloudMat.color.setRGB(cl, cl, cl*1.02);
+  stars.material.opacity = clamp(1 - dd*1.6, 0, 1) * (storm < 1 ? 0.1 : 1);
+  const cl = lerp(0.12, 1, dd) * (storm < 1 ? 0.55 : 1); cloudMat.color.setRGB(cl, cl, cl*1.02);
 }
 
 // ---------- ambient particles from circuits ----------
@@ -2993,7 +3261,7 @@ function frame(now){
   while (accP >= TICK && pn < 5){
     readInput(); if (locked) tickPlayer(); else { P.px = P.x; P.py = P.y; P.pz = P.z; }
     if (locked){ actCool--; const h = raycast(); const eh = rayEntity(6);
-      if (eh && actCool <= 0 && (!h || eh.t < hitDist(h)) && (mouseL || mouseR)){ if (mouseL){ removeEntity(eh.e); sfxMat('metal',1,1); } else if (!P.riding){ P.riding = eh.e; mouseR = false; } actCool = 5; handSwing = 1; }
+      if (eh && actCool <= 0 && (!h || eh.t < hitDist(h)) && (mouseL || mouseR)){ if (mouseL){ removeEntity(eh.e); sfxMat('metal',1,1); } else if (eh.e.kind==='hopper'){ openCartContainer(eh.e); mouseR = false; } else if (eh.e.kind==='normal' && !P.riding){ P.riding = eh.e; mouseR = false; } else mouseR = false; actCool = 5; handSwing = 1; }
       else if (mouseR && actCool <= 0 && hotbar[sel]==='snowball_item'){ const o = eyePos(), v = lookVec(); throwSnowball(o[0]+v.x*0.4, o[1]+v.y*0.4-0.1, o[2]+v.z*0.4, v.x*30, v.y*30, v.z*30); sfx('throw'); actCool = 4; handSwing = 1; }
       else if (h && actCool <= 0){ if (mouseL || mouseR) handSwing = 1; if (mouseL){ breakAt(h); actCool = 5; } else if (mouseR){ const sneak = P.sneak; if (sneak || !use(h)) place(h, hotbar[sel]); actCool = 4; const k = KIND[getId(h.x,h.y,h.z)]; if (!sneak && ['lever','button','repeater','comparator','note','door','trap','gate','daylight','dust'].includes(k)) mouseR = false; } } }
     accP -= TICK; pn++;
@@ -3015,7 +3283,7 @@ function frame(now){
   const span = clouds.userData.span; clouds.position.x = ((now*0.0016) % span) - span/2 + 64; clouds.position.z = -span/2 + 64;
   for (const e of entities){ e.mesh.position.set(lerp(e.px,e.x,ae), lerp(e.py,e.y,ae), lerp(e.pz,e.z,ae)); if (e.type==='tnt') e.flash.visible = Math.floor(e.fuse/4)%2===0; if (e.type==='item') e.mesh.position.y += 0.15 + Math.sin(now/400)*0.05; if (e.type==='cart') e.mesh.rotation.y = Math.atan2(e.dir[0], e.dir[1]); }
   for (const v of movingVisuals){ const t = clamp((gameTime - v.t0 + ae)/2, 0, 1); v.mesh.position.set(v.x + v.md[0]*t, v.y + v.md[1]*t, v.z + v.md[2]*t); }
-  ambientParticles(dt); updateParticles(dt);
+  ambientParticles(dt); updateWeatherFx(dt); updateParticles(dt);
   // target outline
   const hit = locked ? raycast() : null;
   if (hit && !hudHidden){ const b = hit.box; outline.visible = true; outline.position.set(hit.x+(b[0]+b[3])/2, hit.y+(b[1]+b[4])/2, hit.z+(b[2]+b[5])/2); outline.scale.set(b[3]-b[0]+0.004, Math.max(b[4]-b[1],0.01)+0.004, b[5]-b[2]+0.004); }

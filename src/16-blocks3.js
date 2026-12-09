@@ -41,7 +41,7 @@ SPR.rail = TILES.rail.c; SPR.prail = TILES.prail_on.c; SPR.drail = TILES.drail_o
 SPR.hook = sprite(g=>{ px(g,6,2,4,12,'#a77a48'); px(g,7,6,6,2,'#c0c0c8'); px(g,11,6,2,5,'#c0c0c8'); });
 
 // ---- containers ----
-const MAXSTACK = k => k==='minecart_item' ? 1 : (k==='snowball_item' || k==='sign') ? 16 : 64;
+const MAXSTACK = k => k.endsWith('minecart_item') ? 1 : (k==='snowball_item' || k==='sign') ? 16 : 64;
 reg('chest', {th:'หีบ', en:'Chest', tab:'redstone', shape:'model', opaque:false, cond:false, push:'block', snd:'wood', container:27,
   state:()=>({f:Nn, inv:Array(27).fill(null)}), place: c => ({f:opp(c.hf)}),
   model: st => withM([bx(1,0,1,15,14,15,{n:'chest_front', up:'chest_top', down:'chest_top', side:'chest_side'})], rotH(st.f)),
@@ -52,7 +52,7 @@ reg('hopper', {th:'ฮอปเปอร์', en:'Hopper', tab:'redstone', shape
   model: st => { const t = 'hopper_out'; const bs = [bx(0,10,0,16,11,16,'hopper_out'), bx(0,11,0,2,16,16,t), bx(14,11,0,16,16,16,t), bx(2,11,0,14,16,2,t), bx(2,11,14,14,16,16,t), bx(2,10.9,2,14,11.1,14,'hopper_in'), bx(4,4,4,12,10,12,t)];
     if (st.f===DOWN) bs.push(bx(6,0,6,10,4,10,t)); else { const s = [bx(6,4,0,10,8,4,t)]; bs.push(...withM(s, rotH(st.f))); }
     return bs; },
-  collide: ()=>[cbox(0,10,0,16,16,16), cbox(4,4,4,12,10,12)]});
+  collide: ()=>[cbox(0,10,0,16,16,16), cbox(4,4,4,12,10,12)], topSolid:true});
 function dispDef(name, th, en, front){
   reg(name, {th, en, tab:'redstone', snd:'stone', push:'block', container:9, cond:true,
     state:()=>({f:Nn, inv:Array(9).fill(null), trig:false}), place: c => ({f:opp(c.look6)}),
@@ -109,5 +109,3 @@ B[BI.target].state = ()=>({p:0});
 reg('snowball_item', {th:'ก้อนหิมะ (ปาใส่เป้า)', en:'Snowball', tab:'redstone', shape:'none', opaque:false, collide:'none', isItem:true, sprite:'snowball'});
 B[BI.daylight].push = 'block';
 
-finalizeRegistry();
-const AIR = BI.air, MOVING = BI.moving;
